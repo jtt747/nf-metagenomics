@@ -1,0 +1,11 @@
+work/
+.nextflow*
+results/
+.test_results/
+pipeline_info/
+runs/
+*.DS_Store
+__pycache__/
+.mypy_cache/
+.pytest_cache/
+

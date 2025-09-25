@@ -1,0 +1,21 @@
+{
+  "$schema": "https://raw.githubusercontent.com/nf-core/tools/master/nf_core/schema/schema.json",
+  "name": "metagenomics_pipeline",
+  "description": "Nextflow metagenomics pipeline (Woltka, MetaPhlAn, HUMAnN)",
+  "input_schema": {
+    "type": "object",
+    "properties": {
+      "outdir": {"type": "string", "description": "Output directory", "default": "results"},
+      "fastq_dir": {"type": "string", "description": "Directory with FASTQ files"},
+      "databases_dir": {"type": "string", "description": "Reference databases root", "default": "/tscc/projects/ps-gilbertlab/databases"},
+      "analysis_method": {"type": "string", "description": "woltka | woltka_functional | metaphlan | humann", "enum": ["woltka", "woltka_functional", "metaphlan", "humann"]},
+      "filter_script": {"type": "string", "description": "Host filtering script path"},
+      "coverage_thresholds": {"type": "string", "description": "Comma-separated thresholds for Woltka", "default": "0,1,5,10,15,20"},
+      "TOTAL_CPUS": {"type": "integer", "description": "Total CPUs budget", "default": 256, "minimum": 1},
+      "CPUS_PER_TASK": {"type": "integer", "description": "CPUs per task", "default": 32, "minimum": 1},
+      "cleanup_intermediate": {"type": "boolean", "description": "Remove intermediates progressively", "default": true}
+    },
+    "required": ["fastq_dir", "analysis_method"]
+  }
+}
+
