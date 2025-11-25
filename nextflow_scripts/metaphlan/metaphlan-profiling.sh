@@ -71,12 +71,22 @@ zcat "$r1_file" "$r2_file" | gzip > "${COMBINED_FASTQ}"
 # Define bowtie2 output file path for later cleanup
 BOWTIE2_OUT="${output_dir}/metaphlan/${sample_id}_bowtie2.bz2"
 
+# Determine whether to keep alignment artifacts (SAM + bowtie2)
+KEEP_ALIGNMENTS="${KEEP_ALIGNMENTS:-false}"
+SAM_OUT="${output_dir}/metaphlan/${sample_id}.sam.bz2"
+SAM_ARG=""
+
+if [ "${KEEP_ALIGNMENTS}" = "true" ]; then
+    SAM_ARG="-s ${SAM_OUT}"
+fi
+
 # Run MetaPhlan on concatenated reads
 set -o pipefail
 
 metaphlan "${COMBINED_FASTQ}" \
     --input_type fastq \
     --bowtie2out "${BOWTIE2_OUT}" \
+    ${SAM_ARG} \
     ${BOWTIE2DB_ARG} \
     --nproc ${num_cpus} \
     --sample_id "${sample_id}" \
@@ -101,7 +111,12 @@ fi
 
 # Clean up intermediate files
 rm -f "${COMBINED_FASTQ}"
-rm -f "${BOWTIE2_OUT}"
+
+if [ "${KEEP_ALIGNMENTS}" != "true" ]; then
+    rm -f "${BOWTIE2_OUT}"
+    rm -f "${SAM_OUT}"
+fi
+
 find "${output_dir}/metaphlan" -name "${sample_id}*.tmp.*" -type f -delete 2>/dev/null || true
 
 # Create marker for completion

@@ -85,6 +85,7 @@ MetaPhlAn
 | --metaphlan.add_viruses | bool | false | true,false | metaphlan, humann | Include viral profiling. |
 | --metaphlan.unclassified_estimation | bool | true | true,false | metaphlan, humann | Estimate unclassified fraction. |
 | --metaphlan.use_gtdb_taxonomy | bool | false | true,false | metaphlan (merge) | Convert merged SGB profiles to GTDB taxonomy. |
+| --metaphlan.keep_alignments | bool | false | true,false | metaphlan, humann | Preserve MetaPhlAn bowtie2/SAM outputs (needed for StrainPhlAn). |
 
 HUMAnN
 | Flag | Type | Default | Allowed values | Used by | Description |
@@ -161,6 +162,7 @@ nextflow run /tscc/projects/ps-gilbertlab/nf-metagenomics/nextflow_scripts/metag
   --databases_dir /tscc/projects/ps-gilbertlab/databases \
   --humann.count_normalization "Adjusted CPMs" --humann.memory_use maximum \
   --humann.merge_metaphlan_profiles true \
+  --metaphlan.keep_alignments true \
   --CPUS_PER_TASK 32 --TOTAL_CPUS 256 --cleanup_intermediate true \
   -c /tscc/projects/ps-gilbertlab/nf-metagenomics/conf/conda.config \
   -c /tscc/projects/ps-gilbertlab/nf-metagenomics/conf/tscc.config -resume
@@ -170,3 +172,4 @@ Troubleshooting
 - If you see an error resembling `ERROR ~ /abs`, it usually means `--outdir` points to a non-existent or non-writable location. Choose a writable scratch path like `/tscc/lustre/ddn/scratch/YOUR_USERNAME/PROJECT/results`.
 - When running from a separate project directory, ensure `--filter_script` uses the absolute path to the repository’s script under `/tscc/projects/ps-gilbertlab/nf-metagenomics/nextflow_scripts/common/`.
 - Use `--validate_params` to print every resolved parameter and catch typos before launch.
+- Set `--metaphlan.database_dir` if your MetaPhlAn Bowtie2 database is not under `${databases_dir}/dbmetaphlan_nextflow`. Use `--metaphlan.keep_alignments true` to retain the bowtie2/SAM outputs required by downstream tools such as StrainPhlAn.

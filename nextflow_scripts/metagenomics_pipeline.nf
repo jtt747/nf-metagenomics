@@ -115,7 +115,11 @@ params.metaphlan = [
     unclassified_estimation: true,
     
     // Convert SGB profiles to GTDB taxonomy in merged results
-    use_gtdb_taxonomy: false
+    use_gtdb_taxonomy: false,
+
+    // When true, retain MetaPhlAn alignment artifacts (SAM + bowtie2) for downstream tools
+    // Files are saved under results/metaphlan/ and can be used with sample2markers/StrainPhlAn
+    keep_alignments: false
 ]
 
 // =====================================================================
@@ -370,8 +374,15 @@ process METAPHLAN_READ_MAPPING_AND_CLASSIFICATION {
 
     // Modified publishDir directive to publish only specific files
     publishDir "${params.output_dir}/metaphlan", mode: 'copy', saveAs: { filename ->
-        // Only publish profile.txt files, skip sample directories and completion markers
+        // Always publish MetaPhlAn profiles
         if (filename.endsWith("_profile.txt")) return filename
+
+        // Optionally keep SAM/bowtie2 outputs for downstream workflows (e.g., StrainPhlAn)
+        if (params.metaphlan.keep_alignments &&
+            (filename.endsWith("_bowtie2.bz2") || filename.endsWith(".sam.bz2"))) {
+            return filename
+        }
+
         // Don't publish anything else
         return null
     }
@@ -382,6 +393,8 @@ process METAPHLAN_READ_MAPPING_AND_CLASSIFICATION {
     output:
     tuple val(sample_id), path("${sample_id}"), path("metaphlan/${sample_id}_metaphlan_completed"), emit: sample_output, optional: true
     path "metaphlan/${sample_id}_profile.txt", emit: profile_output
+    path "metaphlan/${sample_id}_bowtie2.bz2", emit: bowtie2_output, optional: true
+    path "metaphlan/${sample_id}.sam.bz2", emit: sam_output, optional: true
 
     script:
     def metaphlan_db_arg = params.metaphlan.database_dir ? "--bowtie2db ${params.metaphlan.database_dir}" : ""
@@ -400,6 +413,7 @@ process METAPHLAN_READ_MAPPING_AND_CLASSIFICATION {
     export METAPHLAN_INDEX="${metaphlan_index}"
     export METAPHLAN_ADD_VIRUSES=${params.metaphlan.add_viruses}
     export METAPHLAN_UNCLASSIFIED=${params.metaphlan.unclassified_estimation}
+    export KEEP_ALIGNMENTS=${params.metaphlan.keep_alignments}
     
     # Run the MetaPhlan processing script
     bash ${params.metaphlan_script} "$sample_id" "$r1_filtered" "$r2_filtered" . ${task.cpus}
@@ -776,7 +790,17 @@ process HUMANN_FUNCTIONAL_PROFILING {
     tag "$sample_id"
     
     publishDir "${params.output_dir}/humann", mode: 'copy', pattern: "${sample_id}_*.{tsv,log}"
-    publishDir "${params.output_dir}/metaphlan", mode: 'copy', pattern: "metaphlan_output/${sample_id}_profile.tsv"
+    publishDir "${params.output_dir}/metaphlan", mode: 'copy', saveAs: { filename ->
+        def fname = filename.toString()
+        if( !fname.startsWith("metaphlan_output/") ) return null
+        def basename = fname - "metaphlan_output/"
+        if( basename == "${sample_id}_profile.tsv" ) return basename
+        if( params.metaphlan.keep_alignments &&
+            (basename.endsWith("_bowtie2.bz2") || basename.endsWith(".sam.bz2")) ) {
+            return basename
+        }
+        return null
+    }
     
     input:
     tuple val(sample_id), path(r1_filtered), path(r2_filtered)
@@ -790,6 +814,8 @@ process HUMANN_FUNCTIONAL_PROFILING {
           path("${sample_id}_4_pathabundance.tsv"), 
           emit: humann_results
     path "metaphlan_output/${sample_id}_profile.tsv", emit: profile_output
+    path "metaphlan_output/${sample_id}_bowtie2.bz2", emit: humann_bowtie2_output, optional: true
+    path "metaphlan_output/${sample_id}.sam.bz2", emit: humann_sam_output, optional: true
     
     when:
     params.analysis_method == "humann"
@@ -805,6 +831,7 @@ process HUMANN_FUNCTIONAL_PROFILING {
     export METAPHLAN_INDEX="${params.humann.metaphlan_index}"
     export METAPHLAN_ADD_VIRUSES=${params.metaphlan.add_viruses}
     export METAPHLAN_UNCLASSIFIED=${params.metaphlan.unclassified_estimation}
+    export KEEP_ALIGNMENTS=${params.metaphlan.keep_alignments}
     export HUMANN_NUCLEOTIDE_DB="${params.humann.nucleotide_db}"
     export HUMANN_PROTEIN_DB="${params.humann.protein_db}"
     export HUMANN_UTILITY_DB="${params.humann.utility_mapping_db}"

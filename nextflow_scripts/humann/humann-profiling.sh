@@ -19,6 +19,27 @@ conda activate humann
 mkdir -p "${output_dir}/metaphlan_output"
 mkdir -p "${output_dir}/humann_output"
 
+# Determine whether MetaPhlAn alignments should be retained
+KEEP_ALIGNMENTS="${KEEP_ALIGNMENTS:-false}"
+ALIGN_PREFIX="${output_dir}/metaphlan_output/${sample_id}"
+BOWTIE2_OUT="${ALIGN_PREFIX}_bowtie2.bz2"
+SAM_OUT="${ALIGN_PREFIX}.sam.bz2"
+
+# Build MetaPhlAn option string (shared with HUMAnN)
+METAPHLAN_OPTIONS="--bowtie2db ${METAPHLAN_DATABASE_LOCATION} --index ${METAPHLAN_INDEX} -t rel_ab_w_read_stats --offline --nproc ${num_cpus}"
+
+if [ "${METAPHLAN_ADD_VIRUSES}" = "true" ]; then
+    METAPHLAN_OPTIONS="${METAPHLAN_OPTIONS} --add_viruses"
+fi
+
+if [ "${METAPHLAN_UNCLASSIFIED}" = "true" ]; then
+    METAPHLAN_OPTIONS="${METAPHLAN_OPTIONS} --unclassified_estimation"
+fi
+
+if [ "${KEEP_ALIGNMENTS}" = "true" ]; then
+    METAPHLAN_OPTIONS="${METAPHLAN_OPTIONS} --bowtie2out ${BOWTIE2_OUT} -s ${SAM_OUT}"
+fi
+
 # Verify required tools are available
 command -v metaphlan >/dev/null 2>&1 || { echo "ERROR: metaphlan not found!"; exit 1; }
 command -v humann >/dev/null 2>&1 || { echo "ERROR: humann not found!"; exit 1; }
@@ -56,7 +77,7 @@ humann --input "${sample_id}_combined.fastq.gz" \
        --o-log "${sample_id}_0.log" \
        --memory-use "${HUMANN_MEMORY_USE}" \
        --count-normalization "${HUMANN_COUNT_NORMALIZATION}" \
-       --metaphlan-options "--bowtie2db ${METAPHLAN_DATABASE_LOCATION} --index ${METAPHLAN_INDEX} -t rel_ab_w_read_stats --add_viruses --offline --nproc ${num_cpus}"
+       --metaphlan-options "${METAPHLAN_OPTIONS}"
 
 # Define output directory for HUMAnN results
 humann_output_dir="${output_dir}/humann_output"
@@ -68,6 +89,22 @@ humann_temp_dir="${humann_output_dir}/${sample_id}_humann_temp"
 # 1. MetaPhlAn profile
 cp "${humann_output_dir}/${sample_id}_1_metaphlan_profile.tsv" "${output_dir}/${sample_id}_1_metaphlan_profile.tsv"
 cp "${humann_output_dir}/${sample_id}_1_metaphlan_profile.tsv" "${output_dir}/metaphlan_output/${sample_id}_profile.tsv"
+
+# Ensure bowtie2 archive is preserved when alignments are requested
+if [ "${KEEP_ALIGNMENTS}" = "true" ]; then
+    ALIGN_BZ2="${ALIGN_PREFIX}_bowtie2.bz2"
+    ALIGN_TXT_TEMP="${humann_temp_dir}/${sample_id}_metaphlan_bowtie2.txt"
+    if [ -f "${ALIGN_BZ2}" ]; then
+        :
+    elif [ -f "${ALIGN_TXT_TEMP}" ]; then
+        TEMP_COPY="${ALIGN_PREFIX}_bowtie2.txt"
+        cp "${ALIGN_TXT_TEMP}" "${TEMP_COPY}"
+        bzip2 -f "${TEMP_COPY}"
+        mv -f "${TEMP_COPY}.bz2" "${ALIGN_BZ2}"
+    else
+        echo "WARNING: MetaPhlAn bowtie2 output not found for ${sample_id}" >&2
+    fi
+fi
 
 # 2. Gene families
 cp "${humann_output_dir}/${sample_id}_2_genefamilies.tsv" "${output_dir}/${sample_id}_2_genefamilies.tsv"
