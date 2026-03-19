@@ -24,7 +24,7 @@ fastp -i "$forward" \
  -h "${output_dir%/*}/logs/${sample_id}.fastp.html" \
  --stdout \
  | minimap2 -t ${threads} -ax sr ${DATABASES_DIR}/human/grch38_v2.mmi - -a \
- | tee >(samtools flagstat -@ ${threads} - > "${output_dir%/*}/logs/${sample_id}_grch38.flagstat.txt") \
+ | tee >(samtools flagstat -@ 2 - > "${output_dir%/*}/logs/${sample_id}_grch38.flagstat.txt") \
  | samtools fastq \
  -@ ${threads} \
  -f 12 \
@@ -40,7 +40,7 @@ fi
 
 # Second filtering: t2ty-phix
 minimap2 -t ${threads} -ax sr ${DATABASES_DIR}/human/t2ty-phix-db-may2024.mmi "${output_dir}/${sample_id}_R1.intermediate.fastq.gz" "${output_dir}/${sample_id}_R2.intermediate.fastq.gz" -a \
- | tee >(samtools flagstat -@ ${threads} - > "${output_dir%/*}/logs/${sample_id}_t2ty-phix.flagstat.txt") \
+ | tee >(samtools flagstat -@ 2 - > "${output_dir%/*}/logs/${sample_id}_t2ty-phix.flagstat.txt") \
  | samtools fastq \
  -@ ${threads} \
  -f 12 \
