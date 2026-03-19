@@ -35,6 +35,7 @@ fastp -i "$forward" \
 -h "${output_dir%/*}/logs/${sample_id}.fastp.html" \
 --stdout \
 | minimap2 -t 32 -ax sr ${DATABASES_DIR}/phix/phix-db.mmi - -a \
+| tee >(samtools flagstat -@ 32 - > "${output_dir%/*}/logs/${sample_id}_phix.flagstat.txt") \
 | samtools fastq \
 -@ 32 \
 -f 12 \

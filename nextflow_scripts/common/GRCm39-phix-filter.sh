@@ -29,6 +29,7 @@ fastp -i "$forward" \
 -h "${output_dir%/*}/logs/${sample_id}.fastp.html" \
 --stdout \
 | minimap2 -t 32 -ax sr ${DATABASES_DIR}/mouse/GRCm39/mouse_balbcj_phix.mmi - -a \
+| tee >(samtools flagstat -@ 32 - > "${output_dir%/*}/logs/${sample_id}_GRCm39-phix.flagstat.txt") \
 | samtools fastq \
 -@ 32 \
 -f 12 \
