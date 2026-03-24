@@ -1,761 +1,499 @@
 # Metagenomics Processing Pipeline v1.3.4
-Nextflow pipeline for metagenomic analysis with support for Woltka, MetaPhlan, and HUMAnN classification methods.
+
+Nextflow pipeline for shotgun metagenomic analysis with support for Woltka, MetaPhlAn, and HUMAnN classification methods.
 
 ## Table of Contents
-- [Metagenomics Processing Pipeline v1.3.4](#metagenomics-processing-pipeline-v134)
-  - [Table of Contents](#table-of-contents)
-  - [Overview](#overview)
-  - [Features](#features)
-  - [Prerequisites](#prerequisites)
-    - [Required Software](#required-software)
-    - [Conda Environments](#conda-environments)
-  - [Installation](#installation)
-    - [Installing Conda](#installing-conda)
-    - [Quick Installation (All-in-One)](#quick-installation-all-in-one)
-    - [MetaPhlan Installation](#metaphlan-installation)
-    - [HUMAnN4 Installation](#humann4-installation)
+
+- [Overview](#overview)
+- [Pipeline Steps](#pipeline-steps)
+- [Features](#features)
+- [Repository Structure](#repository-structure)
+- [Prerequisites](#prerequisites)
+  - [Required Software](#required-software)
+  - [Conda Environments](#conda-environments)
+- [Installation](#installation)
+  - [Installing Conda](#installing-conda)
+  - [Installing Nextflow](#installing-nextflow)
+  - [Creating Conda Environments](#creating-conda-environments)
+  - [Verifying Installation](#verifying-installation)
+- [Configuration](#configuration)
+  - [Config Files](#config-files)
   - [TSCC Directory Structure](#tscc-directory-structure)
-  - [Pipeline Directory Structure](#pipeline-directory-structure)
-    - [TSCC Installation Structure](#tscc-installation-structure)
-    - [User Project Structure](#user-project-structure)
-  - [Pipeline Setup](#pipeline-setup)
-    - [Quick Start (Recommended)](#quick-start-recommended)
-    - [Interactive Setup Wizard](#interactive-setup-wizard)
-    - [Manual Configuration (Advanced Users)](#manual-configuration-advanced-users)
-  - [Usage](#usage)
-    - [Running the Pipeline](#running-the-pipeline)
-      - [Option 1: Using Generated Submit Script (Recommended)](#option-1-using-generated-submit-script-recommended)
-      - [Option 2: Interactive Run with Configuration File](#option-2-interactive-run-with-configuration-file)
-      - [Option 3: Direct Command-Line Execution](#option-3-direct-command-line-execution)
-    - [Resuming Interrupted Pipelines](#resuming-interrupted-pipelines)
-    - [Woltka Analysis](#woltka-analysis)
-    - [MetaPhlan Analysis](#metaphlan-analysis)
-      - [MetaPhlan Configuration](#metaphlan-configuration)
-    - [HUMAnN Functional Profiling Analysis](#humann-functional-profiling-analysis)
-      - [HUMAnN Output Files](#humann-output-files)
-      - [Advanced HUMAnN Configuration](#advanced-humann-configuration)
-    - [Progressive Cleanup Feature](#progressive-cleanup-feature)
-  - [Output Files](#output-files)
-    - [Main Output Structure](#main-output-structure)
-    - [Analysis-Specific Outputs](#analysis-specific-outputs)
-    - [Reports and Logs](#reports-and-logs)
-  - [Troubleshooting](#troubleshooting)
-    - [Common Issues](#common-issues)
-    - [Getting Help](#getting-help)
-    - [Performance Tips](#performance-tips)
+- [Quick Start](#quick-start)
+  - [TSCC Users](#tscc-users)
+  - [Non-TSCC Users](#non-tscc-users)
+  - [Makefile Commands (Local Development)](#makefile-commands-local-development)
+  - [Resuming Interrupted Pipelines](#resuming-interrupted-pipelines)
+- [Analysis Methods](#analysis-methods)
+  - [Woltka Analysis](#woltka-analysis)
+  - [Woltka + Functional Analysis](#woltka--functional-analysis)
+  - [MetaPhlAn Analysis](#metaphlan-analysis)
+  - [HUMAnN Functional Profiling](#humann-functional-profiling)
+- [Progressive Cleanup](#progressive-cleanup)
+- [Output Files](#output-files)
+  - [Main Output Structure](#main-output-structure)
+  - [Analysis-Specific Outputs](#analysis-specific-outputs)
+  - [Reports and Logs](#reports-and-logs)
+- [Troubleshooting](#troubleshooting)
+- [Citation](#citation)
 
 ## Overview
 
-This pipeline (version 1.3.4) processes shotgun metagenomic data with automated quality filtering, host removal, read mapping, and taxonomic classification. It supports multiple analysis methods optimized for different research needs and runs on clusters and locally. Now includes standard profiles (local/conda/docker/singularity), `--outdir` support, CI-ready stub tests, and emitted reports (timeline/report/trace/DAG) under `results/pipeline_info/`.
-
-Quick usage
+This pipeline processes shotgun metagenomic data with automated quality filtering, host removal, read mapping, and taxonomic/functional classification. It supports multiple analysis methods optimized for different research needs and can run on SLURM clusters (TSCC) or locally.
 
 ```bash
-nextflow run $(pwd)/nextflow_scripts/metagenomics_pipeline.nf \
+nextflow run /path/to/nf-metagenomics/nextflow_scripts/metagenomics_pipeline.nf \
   --analysis_method woltka \
   --fastq_dir /path/to/FASTQ \
-  --outdir $(pwd)/results \
-  --filter_script $(pwd)/nextflow_scripts/common/phix-filter.sh \
-  --databases_dir /tscc/projects/ps-gilbertlab/databases
+  --outdir /path/to/results \
+  --filter_script /path/to/nf-metagenomics/nextflow_scripts/common/grch38-t2ty-phix-filter.sh \
+  -c /path/to/nf-metagenomics/conf/conda.config \
+  -c /path/to/nf-metagenomics/conf/tscc.config -resume
 ```
-
-Show help
 
 ```bash
-nextflow run nextflow_scripts/metagenomics_pipeline.nf --help
+nextflow run /path/to/nf-metagenomics/nextflow_scripts/metagenomics_pipeline.nf --help
 ```
 
-## Run directory layout
+## Pipeline Steps
 
-All Makefile-driven runs write to `runs/<timestamp>/`:
-
-- `runs/<timestamp>/logs/nextflow.log` – Nextflow log
-- `runs/<timestamp>/work/` – Nextflow work dir (NXF_WORK)
-- `runs/<timestamp>/results/` – Pipeline outputs (`--outdir`)
-- `runs/<timestamp>/results/pipeline_info/` – timeline, report, trace, DAG
-
-## Profiles and configs
-
-This repo includes ready-to-use configuration profiles under `conf/`:
-
-- `conf/local.config` – local defaults
-- `conf/conda.config` – activate pre-existing conda envs (`nf-woltka`, `mpa`, `humann`)
-- `conf/docker.config` – containerized runs
-- `conf/singularity.config` – containerized runs
-- `conf/tscc.config` – SLURM defaults for TSCC
-
-See `docs/USAGE.md` for the complete parameters reference, TSCC command examples, and guidance for non-TSCC users.
-
-## Makefile commands
-
-Create tiny dataset:
-
-```bash
-make demo
-```
-
-Local stub test:
-
-```bash
-make test
-```
-
-Real conda run (example: Woltka):
-
-```bash
-make run-conda MODE=woltka FASTQ_DIR=$(pwd)/assets/test
-```
-
-> **Note**: This pipeline was developed collaboratively with AI assistance. The implementation focuses on reproducible, scalable metagenomics analysis workflows.
-
-**Key Pipeline Steps:**
-1. **Sample Detection**: Automatic detection and validation of paired-end FASTQ files
-2. **Quality Filtering & Host Removal**: Uses fastp for quality filtering and minimap2 for host genome removal
-3. **Analysis**: Choose from four methods:
-   - **Woltka**: Read mapping with bowtie2 and taxonomic classification using WoL2 database
-   - **Woltka + Functional**: Taxonomic classification plus comprehensive MetaCyc functional profiling with optional stratification
-   - **MetaPhlan**: Marker gene-based taxonomic profiling with MetaPhlan 4
-   - **HUMAnN**: Functional profiling with HUMAnN4 (includes MetaPhlan taxonomic profiling)
-4. **Results Compilation**: Generates merged tables and comprehensive processing summaries
-
+1. **Sample Detection** -- Automatic discovery and validation of paired-end FASTQ files (`*_R1.fastq.gz` / `*_R2.fastq.gz`)
+2. **Quality Filtering & Host Removal** -- fastp for adapter/quality trimming, minimap2 for host genome decontamination
+3. **Analysis** -- Choose one of four methods:
+   - **Woltka** -- Bowtie2 read mapping + WoL2 taxonomic classification
+   - **Woltka + Functional** -- Taxonomic classification plus MetaCyc functional profiling with optional stratification
+   - **MetaPhlAn** -- Marker gene-based taxonomic profiling (supports MetaPhlAn 4.1 and 4.2)
+   - **HUMAnN** -- Functional profiling with HUMAnN 4 (includes MetaPhlAn taxonomic profiling)
+4. **Results Compilation** -- Merged tables, BIOM outputs, and a processing summary CSV
 
 ## Features
 
-- **Multi-method Analysis**: Woltka (taxonomic), Woltka + Functional (taxonomic + functional), MetaPhlan, and HUMAnN4 support in a single pipeline
-- **Advanced Functional Profiling**: Complete MetaCyc functional hierarchy (up to 18 functional levels) with optional taxonomic stratification
-- **Interactive Setup**: Guided wizard handles all configuration automatically
-- **Flexible Host Filtering**: Support for human (GRCh38), mouse (GRCm39), and phiX filtering
-- **BIOM Table Generation**: Configurable coverage thresholds for Woltka analysis
-- **Taxonomic Stratification**: Optional Method I stratification for combined taxonomic-functional analysis
-- **Comprehensive Reporting**: Detailed logs and processing statistics
-- **Resource Optimization**: Dynamic CPU allocation and memory management
-- **Progressive Cleanup**: Optional intermediate file removal to save disk space
-- **Resume Capability**: Nextflow resume functionality for interrupted runs
+- **Multi-method analysis**: Woltka, Woltka + Functional, MetaPhlAn, and HUMAnN in a single pipeline
+- **MetaPhlAn 4.1 and 4.2 support**: Use `--metaphlan.metaphlan_version "4.2"` for the vJan25 database; defaults to 4.1
+- **Advanced functional profiling**: Complete MetaCyc functional hierarchy (up to 18 levels) with optional taxonomic stratification
+- **Flexible host filtering**: Human (GRCh38-T2T), mouse (GRCm39), and PhiX-only filter scripts
+- **StrainPhlAn compatibility**: `--metaphlan.keep_alignments true` retains bowtie2/SAM artifacts for downstream strain analysis
+- **BIOM table generation**: Configurable coverage thresholds for Woltka analysis
+- **Progressive cleanup**: Optional intermediate file removal to conserve disk space
+- **Resume capability**: Nextflow `-resume` for interrupted runs
+- **Comprehensive reporting**: Timeline, execution report, trace, and DAG under `results/pipeline_info/`
+
+## Repository Structure
+
+```
+nf-metagenomics/
+├── nextflow_scripts/
+│   ├── metagenomics_pipeline.nf        # Main Nextflow pipeline
+│   ├── submit_pipeline.sh              # Example SLURM submission script
+│   ├── common/
+│   │   ├── grch38-t2ty-phix-filter.sh  # Human host + PhiX removal
+│   │   ├── GRCm39-phix-filter.sh       # Mouse host + PhiX removal
+│   │   ├── phix-filter.sh              # PhiX-only removal
+│   │   ├── generate_sample_list.py     # Paired FASTQ discovery
+│   │   └── processing_summary.py       # Summary CSV generator
+│   ├── woltka/
+│   │   ├── bowtie2-woltka-coverage.sh  # Bowtie2 → Woltka classify
+│   │   ├── woltka-functional-profiling.sh
+│   │   ├── concat.py                   # Merge taxonomy BIOMs
+│   │   └── concat_functional.py        # Merge functional BIOMs
+│   ├── metaphlan/
+│   │   ├── metaphlan-profiling.sh      # MetaPhlAn run
+│   │   └── metaphlan_merge.py          # Merge profiles
+│   └── humann/
+│       ├── humann-profiling.sh         # HUMAnN run
+│       └── humann_merge.py             # Merge HUMAnN tables
+├── conf/
+│   ├── conda.config                    # Activate pre-existing conda envs
+│   ├── tscc.config                     # SLURM settings for TSCC
+│   ├── local.config                    # Local defaults
+│   ├── docker.config                   # Docker (stub)
+│   └── singularity.config              # Singularity (stub)
+├── envs/
+│   ├── woltka.yml                      # nf-woltka env (QC, host filter, Woltka)
+│   ├── mpa.yml                         # mpa env (MetaPhlAn 4.1)
+│   ├── mpa42.yml                       # mpa42 env (MetaPhlAn 4.2)
+│   └── humann.yml                      # humann env (HUMAnN 4 + MetaPhlAn 4.1)
+├── docs/
+│   └── USAGE.md                        # Complete parameters reference
+├── nextflow.config                     # Base config (resources, reports)
+├── nextflow_schema.json                # Parameter schema
+├── Makefile                            # Local dev helpers
+├── CHANGELOG.md
+├── CITATION.cff
+├── CONTRIBUTING.md
+└── .github/
+    └── ISSUE_TEMPLATE/
+        └── bug_report.md
+```
 
 ## Prerequisites
 
 ### Required Software
 
-Before starting, ensure you have the following:
-
-1. **Access to the TSCC cluster** with appropriate project permissions
-2. **Conda installed** (see [Installing Conda](#installing-conda) if you don't have it)
-3. **Nextflow**
-   - Works with Java 11 when pinned: `export NXF_VER=24.10.5`
-   - Or with newer Nextflow using Java 17+: set `export NXF_JAVA_HOME=$HOME/miniconda3/envs/nxf17` (see below)
-
-The pipeline automatically manages all other dependencies through conda environments.
+1. **Conda** (see [Installing Conda](#installing-conda) if not already installed)
+2. **Nextflow** with Java 11+ (see [Installing Nextflow](#installing-nextflow))
+3. **TSCC access** with appropriate project permissions (for TSCC users)
 
 ### Conda Environments
 
-The pipeline uses three conda environments depending on your analysis method:
+The pipeline uses pre-built named conda environments activated via `conf/conda.config`. Which environments you need depends on your chosen analysis method.
 
-**Primary Environment (`nf-woltka`):**
-- Python 3.9.19
-- fastp 0.22.0
-- minimap2 2.22
-- samtools 1.15.1
-- seqtk (latest)
-- numpy 1.26.4
-- scipy 1.12.0
-- pandas 2.2.1
-- woltka 0.1.6
-- biom-format 2.1.15
+| Env Name | YAML File | Used By | Key Software |
+|----------|-----------|---------|--------------|
+| `nf-woltka` | `envs/woltka.yml` | All methods (QC, host filter, Woltka, merge, summary) | Python 3.9, fastp 0.22, minimap2 2.22, samtools 1.15, woltka 0.1.6, biom-format 2.1.15 |
+| `mpa` | `envs/mpa.yml` | MetaPhlAn 4.1 | Python 3.8, MetaPhlAn 4.1.1, bowtie2 2.5.4, diamond 2.1.11, biom-format 2.1.16 |
+| `mpa42` | `envs/mpa42.yml` | MetaPhlAn 4.2 | Python 3.10, MetaPhlAn 4.2.4, bowtie2 2.5.4, minimap2, diamond 2.1.11, biom-format 2.1.16 |
+| `humann` | `envs/humann.yml` | HUMAnN | Python 3.10, HUMAnN 4.0.0a1, MetaPhlAn 4.1.1, bowtie2 2.5.4, diamond 2.1.11, biom-format 2.1.16 |
 
-**MetaPhlan Environment (`mpa`):**
-- Python 3.8.20
-- MetaPhlan 4.1.1
-- bowtie2 2.5.4
-- diamond 2.1.11
-- numpy 1.24.4
-- pandas 2.0.3
-- scipy 1.10.1
-- biom-format 2.1.16
-
-**HUMAnN Environment (`humann`):**
-- Python 3.7.12
-- HUMAnN 4.0.0a1
-- MetaPhlan 4.1.1
-- bowtie2 2.5.4
-- diamond 2.1.11
-- numpy 1.21.6
-- pandas 1.3.5
-- scipy 1.7.3
-- biom-format 2.1.16
-
-**Additional Tools (available via TSCC modules):**
-- bowtie2 2.4.2 (for Woltka analysis)
+> **Note:** The `humann.yml` file defines `name: humann-test` but the pipeline expects the environment to be named `humann`. Either rename after creation (`conda rename -n humann-test humann`) or create with an explicit name: `conda env create -f envs/humann.yml -n humann`.
 
 ## Installation
 
 ### Installing Conda
 
-If you don't have Conda installed, you can install it using the following steps:
-
 ```bash
-# Make miniconda3 directory
 mkdir -p ~/miniconda3
-
-# Download the installer
 wget https://repo.anaconda.com/miniconda/Miniconda3-latest-Linux-x86_64.sh -O ~/miniconda3/miniconda.sh
-
-# Run the installer (agree to terms and confirm download location when prompted)
 bash ~/miniconda3/miniconda.sh -b -u -p ~/miniconda3
-
-# Remove installer
 rm -rf ~/miniconda3/miniconda.sh
-
-# Initialize conda in your bash shell
 ~/miniconda3/bin/conda init bash
-
-# Source bashrc to activate changes
 source ~/.bashrc
-
-# Update all conda packages
 conda update --all
 ```
 
-### Quick Installation (All-in-One)
-
-The pipeline includes environment files for easy installation. Create the required environments based on your analysis needs:
-
-1. **Primary Environment (Required for all analyses):**
-   ```bash
-   conda env create -f envs/woltka.yml
-   ```
-
-2. **MetaPhlan Environment (Required for MetaPhlan and HUMAnN):**
-   ```bash
-   conda env create -f envs/mpa.yml
-   ```
-
-3. **HUMAnN Environment (Required for HUMAnN analysis):**
-   ```bash
-   conda env create -f envs/humann.yml
-   ```
-
-4. **Install Nextflow (pick one):**
-   ```bash
-   cd ~
-   curl -s https://get.nextflow.io | bash
-   chmod +x nextflow
-   mkdir -p ~/bin
-   mv nextflow ~/bin/
-   echo 'export PATH=$PATH:~/bin' >> ~/.bashrc
-   source ~/.bashrc
-   # Option A: Java 11 compatible Nextflow
-   echo 'export NXF_VER=24.10.5' >> ~/.bashrc
-   # Option B: Use Java 17 for newer Nextflow
-   conda create -n nxf17 -y -c conda-forge openjdk=17
-   echo 'export NXF_JAVA_HOME=$HOME/miniconda3/envs/nxf17' >> ~/.bashrc
-   ```
-
-5. **Verify Installation:**
-   ```bash
-   # Check Nextflow
-   nextflow -version
-   
-   # Check primary environment
-   conda activate nf-woltka
-   fastp --version
-   minimap2 --version
-   samtools --version
-   woltka --version
-   python -c "import numpy, scipy, pandas, biom; print('All packages available')"
-   
-   # Check MetaPhlan environment (if needed)
-   conda activate mpa
-   metaphlan --version
-   
-   # Check HUMAnN environment (if needed)
-   conda activate humann
-   humann --version
-   ```
-
-### MetaPhlAn Installation
-
-The MetaPhlAn database and environment are already set up on TSCC. To use MetaPhlAn in the pipeline, you just need to create the conda environment:
+### Installing Nextflow
 
 ```bash
-# The envs/mpa.yml file is included
+cd ~
+curl -s https://get.nextflow.io | bash
+chmod +x nextflow
+mkdir -p ~/bin
+mv nextflow ~/bin/
+echo 'export PATH=$PATH:~/bin' >> ~/.bashrc
+source ~/.bashrc
+```
+
+**Java compatibility** -- choose one approach:
+
+```bash
+# Option A: Pin Nextflow to a Java 11-compatible version
+echo 'export NXF_VER=24.10.5' >> ~/.bashrc
+
+# Option B: Use a newer Nextflow with Java 17
+conda create -n nxf17 -y -c conda-forge openjdk=17
+echo 'export NXF_JAVA_HOME=$HOME/miniconda3/envs/nxf17' >> ~/.bashrc
+```
+
+### Creating Conda Environments
+
+Create the environments you need based on your analysis method:
+
+```bash
+# Required for all methods (QC, host filtering, Woltka)
+conda env create -f envs/woltka.yml
+
+# Required for MetaPhlAn 4.1 analysis (and HUMAnN which uses MetaPhlAn internally)
 conda env create -f envs/mpa.yml
 
-# Activate the environment
+# Required for MetaPhlAn 4.2 analysis (vJan25 database)
+conda env create -f envs/mpa42.yml
+
+# Required for HUMAnN analysis (create with correct name)
+conda env create -f envs/humann.yml -n humann
+```
+
+### Verifying Installation
+
+```bash
+nextflow -version
+
+conda activate nf-woltka
+fastp --version && minimap2 --version && woltka --version
+
 conda activate mpa
-```
-
-This will create an environment with the following exact versions:
-- Python 3.8.20
-- MetaPhlAn 4.1.1
-- Bowtie2 2.5.4
-- Diamond 2.1.11
-- NumPy 1.24.4
-- Pandas 2.0.3
-- SciPy 1.10.1
-- BIOM-format 2.1.16
-
-The pipeline is already configured to use the lab's MetaPhlan database and settings. No additional configuration is needed.
-
-To verify your installation, run these commands:
-```bash
-# Check MetaPhlAn version
 metaphlan --version
 
-# Check Python packages
-python -c "import numpy; print('NumPy version:', numpy.__version__)"
-python -c "import pandas; print('Pandas version:', pandas.__version__)"
-python -c "import scipy; print('SciPy version:', scipy.__version__)"
-python -c "import biom; print('BIOM-format version:', biom.__version__)"
-
-# Check bowtie2 version
-bowtie2 --version | head -n 1
-
-# Check diamond version
-diamond --version
-```
-
-### HUMAnN4 Installation
-
-To run the functional profiling portion of the pipeline, you'll need to create a HUMAnN4 conda environment. The pipeline is configured to use an environment named `humann`.
-
-```bash
-# The envs/humann.yml file is included
-conda env create -f envs/humann.yml
-
-# Activate the environment
 conda activate humann
-```
-
-This will create an environment with the following exact versions:
-- Python 3.7.12
-- HUMAnN 4.0.0.alpha.1 (via pip)
-- MetaPhlAn 4.1.1 (via pip)
-- Bowtie2 2.5.4
-- Diamond 2.1.11
-- NumPy 1.21.6
-- Pandas 1.3.5
-- SciPy 1.7.3
-- BIOM-format 2.1.16
-
-The pipeline is already configured to use the lab's HUMAnN databases and settings. No additional configuration is needed.
-
-To verify your installation, run these commands:
-```bash
-# Check HUMAnN version
 humann --version
-
-# Check MetaPhlAn version
-metaphlan --version
-
-# Check Python packages
-python -c "import numpy; print('NumPy version:', numpy.__version__)"
-python -c "import pandas; print('Pandas version:', pandas.__version__)"
-python -c "import scipy; print('SciPy version:', scipy.__version__)"
-python -c "import biom; print('BIOM-format version:', biom.__version__)"
-
-# Check bowtie2 version
-bowtie2 --version | head -n 1
-
-# Check diamond version
-diamond --version
 ```
 
-## TSCC Directory Structure
+## Configuration
 
-Before you begin, it's important to understand the directory structure on TSCC:
+### Config Files
 
-1. Shared projects space (databases, scripts, code examples, etc.):
-   `/tscc/projects/ps-gilbertlab`
+The pipeline is configured by passing one or more config files via `-c`. Typical usage combines the conda config with a cluster or local config:
 
-2. Scratch space (active workspace, cleared every 90 days):
-   `/tscc/lustre/ddn/scratch/AD_username` Example: `/tscc/lustre/ddn/scratch/jtt009`
+| File | Purpose |
+|------|---------|
+| `conf/conda.config` | Activates pre-existing named conda envs (`nf-woltka`, `mpa`, `mpa42`, `humann`) per process label. Includes `nextflow.config` as base. |
+| `conf/tscc.config` | SLURM executor, `condo` partition, per-label CPU/memory/time settings, default `databases_dir`. |
+| `conf/local.config` | Local execution defaults (includes `nextflow.config`). |
+| `conf/docker.config` | Docker stub (includes `nextflow.config`; no images defined yet). |
+| `conf/singularity.config` | Singularity stub (includes `nextflow.config`; no images defined yet). |
+| `nextflow.config` | Base config: default params, process label resources, and report/timeline/trace/DAG output. |
 
-3. Home directory (100GB, for installing things, very small tasks):
-   `/tscc/nfs/home/jtt009` or `~`
+For the complete parameters reference, see [`docs/USAGE.md`](docs/USAGE.md).
 
-When running the pipeline, make sure you're working in the appropriate directory, typically the scratch space for active work.
+### TSCC Directory Structure
 
-## Pipeline Directory Structure
+| Location | Purpose |
+|----------|---------|
+| `/tscc/projects/ps-gilbertlab/nf-metagenomics` | Gilbert Lab pipeline installation |
+| `/tscc/projects/ps-gilbertlab/databases` | Shared reference databases |
+| `/tscc/lustre/ddn/scratch/<AD_username>` | Scratch space for active work (cleared every 90 days) |
+| `~` (`/tscc/nfs/home/<AD_username>`) | Home directory (100 GB, for installs and small tasks) |
 
-### TSCC Installation Structure
+## Quick Start
 
-```
-/tscc/projects/ps-gilbertlab/nf-metagenomics/
-├── README.md                       # This documentation
-├── docs/
-│   └── USAGE.md                    # Complete usage and parameters reference
-├── conf/                           # Execution configs
-│   ├── conda.config
-│   ├── docker.config
-│   ├── local.config
-│   ├── singularity.config
-│   └── tscc.config
-├── envs/                           # Conda environment definitions
-│   ├── woltka.yml
-│   ├── mpa.yml
-│   └── humann.yml
-├── nextflow_scripts/               # Pipeline scripts
-│   ├── metagenomics_pipeline.nf    # Main Nextflow pipeline
-│   ├── submit_pipeline.sh          # Example SLURM submission helper
-│   ├── common/
-│   ├── woltka/
-│   ├── metaphlan/
-│   └── humann/
-├── nextflow.config                 # Base Nextflow config
-├── nextflow_schema.json            # Parameters schema
-├── Makefile                        # Local helpers (demo, test, run-conda)
-└── assets/
-    └── test/                       # Tiny demo dataset
-```
+### TSCC Users
 
-### User Project Structure
+**Option 1: Submit via the SLURM helper script**
 
-When you set up a project, the wizard creates this structure:
+Edit `nextflow_scripts/submit_pipeline.sh` with your project paths, then:
 
-```
-your_project/
-├── FASTQ/                          # Input directory (you create)
-│   ├── sample1_R1.fastq.gz
-│   ├── sample1_R2.fastq.gz
-│   └── ...
-├── setup_pipeline.py               # Copied from lab installation
-├── validate_setup.py               # Copied from lab installation
-├── PROJECT_config.config           # Generated by wizard
-├── PROJECT_method_submit.sh        # Generated SLURM script
-└── results/                        # Output directory (auto-created)
-    ├── sample_list.tsv
-    ├── processing_summary.csv
-    ├── grch38-t2ty-phix-filtered-fastq/  # Filtered reads
-    ├── woltka/                     # or metaphlan/ or humann/
-    └── reports/                    # Detailed logs
-```
-
-## Pipeline Setup
-### Quick start (TSCC)
 ```bash
-# Create a logs directory for clean stdout/err and Nextflow driver log
+mkdir -p logs
+sbatch /tscc/projects/ps-gilbertlab/nf-metagenomics/nextflow_scripts/submit_pipeline.sh
+```
+
+**Option 2: Run Nextflow directly**
+
+```bash
 mkdir -p logs
 
-# Submit the sbatch helper (stdout/err will go to logs/, driver log to logs/nextflow.log)
-sbatch /tscc/projects/ps-gilbertlab/nf-metagenomics/nextflow_scripts/submit_pipeline.sh
-
-# Or run Nextflow directly (no sbatch; logs still go to ./logs)
-nextflow -log logs/nextflow.log run /tscc/projects/ps-gilbertlab/nf-metagenomics/nextflow_scripts/metagenomics_pipeline.nf \
+nextflow -log logs/nextflow.log run \
+  /tscc/projects/ps-gilbertlab/nf-metagenomics/nextflow_scripts/metagenomics_pipeline.nf \
   --analysis_method woltka \
   --fastq_dir /tscc/lustre/ddn/scratch/YOUR_USERNAME/PROJECT/FASTQ \
   --outdir /tscc/lustre/ddn/scratch/YOUR_USERNAME/PROJECT/results \
   --filter_script /tscc/projects/ps-gilbertlab/nf-metagenomics/nextflow_scripts/common/grch38-t2ty-phix-filter.sh \
+  --databases_dir /tscc/projects/ps-gilbertlab/databases \
+  --CPUS_PER_TASK 32 --TOTAL_CPUS 256 \
   -c /tscc/projects/ps-gilbertlab/nf-metagenomics/conf/conda.config \
   -c /tscc/projects/ps-gilbertlab/nf-metagenomics/conf/tscc.config -resume
 ```
 
-### Helpful commands
+**Important notes:**
+- Use absolute paths for the pipeline, configs, and `--filter_script` when running from a separate project directory.
+- Set `--filter_script` to match your host organism: `grch38-t2ty-phix-filter.sh` (human), `GRCm39-phix-filter.sh` (mouse), or `phix-filter.sh` (PhiX only).
+- Ensure `--outdir` points to a writable path (e.g., scratch space).
+- Only parameters relevant to the chosen `--analysis_method` are applied.
+
+**Helpful commands:**
+
 ```bash
-# Full flag list below; inline help also available
+# Print usage and available flags
 nextflow run /tscc/projects/ps-gilbertlab/nf-metagenomics/nextflow_scripts/metagenomics_pipeline.nf --help
 
-# Validate and print current params (no execution)
+# Validate and print resolved params without executing
 nextflow run /tscc/projects/ps-gilbertlab/nf-metagenomics/nextflow_scripts/metagenomics_pipeline.nf --validate_params
 ```
 
-### Notes
-- Gilbert Lab install path for this repository: `/tscc/projects/ps-gilbertlab/nf-metagenomics`. External users should replace this with the absolute path to their own clone on their system/cluster.
-- Use absolute paths for the pipeline, configs, and `--filter_script` when running from a separate project directory.
-- Set `--filter_script` to match your host: `grch38-t2ty-phix-filter.sh` (human), `GRCm39-phix-filter.sh` (mouse), or `phix-filter.sh`.
-- Use `-c /tscc/projects/ps-gilbertlab/nf-metagenomics/conf/conda.config` to activate lab conda envs (`nf-woltka`, `mpa`, `humann`) and `-c /tscc/projects/ps-gilbertlab/nf-metagenomics/conf/tscc.config` for SLURM on TSCC.
-- Only parameters relevant to the chosen `--analysis_method` are applied.
-- Ensure `--outdir` points to a writable path (e.g., `/tscc/lustre/ddn/scratch/YOUR_USERNAME/PROJECT/results`).
+### Non-TSCC Users
 
-### For non-TSCC users
+Replace paths with your own clone location, databases, and cluster config:
+
 ```bash
-# Replace /path/to/your/clone with the absolute path to your repo clone
 nextflow run /path/to/your/clone/nextflow_scripts/metagenomics_pipeline.nf \
   --analysis_method woltka \
   --fastq_dir /path/to/your/project/FASTQ \
   --outdir /path/to/your/project/results \
   --filter_script /path/to/your/clone/nextflow_scripts/common/grch38-t2ty-phix-filter.sh \
+  --databases_dir /path/to/your/databases \
   -c /path/to/your/clone/conf/conda.config \
   -c /path/to/your/cluster/config.conf -resume
 ```
-Notes for non-TSCC
+
 - Ensure databases are accessible and update `--databases_dir` accordingly.
-- If your cluster uses SLURM/SGE/etc., provide your own profile or config via `-c`.
-- Conda environment names are `nf-woltka`, `mpa`, and `humann` by default; adjust if your envs differ.
+- If your cluster uses SLURM/SGE/PBS, provide your own config via `-c`.
+- Conda environment names default to `nf-woltka`, `mpa`, `mpa42`, and `humann`; adjust in your config if your envs differ.
 
-### Full parameters and examples
-For the complete parameters reference and examples for each method (Woltka, Woltka + Functional, MetaPhlAn, HUMAnN), see `docs/USAGE.md`.
+### Makefile Commands (Local Development)
 
-## Usage
+```bash
+# Create a tiny stub dataset (3 empty paired samples)
+make demo
 
-For the most up-to-date run instructions, validated parameters, and per-method examples, see `docs/USAGE.md`. To resume an interrupted run, append `-resume` to your command.
+# Local stub test (no real data needed)
+make test
 
+# Real conda run (example: Woltka with test data)
+make run-conda MODE=woltka FASTQ_DIR=$(pwd)/assets/test
+
+# Clean all work directories and results
+make clean
+```
+
+Makefile-driven runs write to `runs/<timestamp>/` containing `logs/`, `work/`, and `results/`.
+
+### Resuming Interrupted Pipelines
+
+Append `-resume` to any `nextflow run` command. Nextflow will skip processes that completed successfully and re-run only what is needed.
+
+## Analysis Methods
+
+For full per-method command examples, see [`docs/USAGE.md`](docs/USAGE.md).
 
 ### Woltka Analysis
 
-Woltka analysis provides taxonomic classification using the Web of Life (WoL2) database:
+Taxonomic classification using the Web of Life 2 (WoL2) database via Bowtie2 + Woltka.
 
-**Features:**
-- Coverage statistics for each taxon
-- Multiple BIOM table formats with different coverage thresholds
-- Compatible with QIIME2, phyloseq, and other downstream analysis tools
+**Output files:**
+- `combined-coverage-X.biom` -- BIOM tables at each coverage threshold (default: 0, 1, 5, 10, 15, 20)
+- Per-sample taxonomic profiles and coverage statistics
 
-**Output Files:**
-- `combined-coverage-X.biom` - BIOM tables at different coverage thresholds
-- Individual sample taxonomic profiles
-- Coverage statistics per sample
-
-**Configuration Options:**
-- Coverage thresholds: `0,1,5,10,15,20` (default)
-- Customizable through setup wizard
+**Key parameters:**
+- `--coverage_thresholds "0,1,5,10,15,20"` -- comma-separated coverage thresholds
 
 ### Woltka + Functional Analysis
 
-Woltka + Functional analysis combines taxonomic classification with comprehensive functional profiling using the MetaCyc database:
+Combines Woltka taxonomic classification with MetaCyc functional profiling (Method I).
 
-**Features:**
-- Complete MetaCyc functional hierarchy (up to 18 functional levels)
-- Taxonomic classification using WoL2 database (same as standard Woltka)
-- Optional taxonomic stratification (Method I) for combined taxonomic-functional analysis
-- Coord-match gene-level profiling for high-resolution functional assignment
+**Functional hierarchy levels:** Gene, Protein, Functional Gene, Pathway, Enzymatic Reaction, Reaction, Super Pathway, Pathway Type, Left/Right Compounds, Compound Types, Regulation, Regulator, GO terms, EC numbers, and pathway coverage.
 
-**Functional Hierarchy Levels:**
-The pipeline generates functional profiles across the complete MetaCyc hierarchy:
-- **Core pathway analysis**: Gene → Protein → Functional Gene → Pathway
-- **Enzyme analysis**: Protein → Enzymatic Reaction → Reaction
-- **Pathway organization**: Pathway → Super Pathway → Pathway Type
-- **Chemical compounds**: Reaction → Left/Right Compounds → Compound Types
-- **Regulatory networks**: Enzyme → Regulation → Regulator
-- **Cross-references**: Gene Ontology (GO) terms, EC numbers
-- **Pathway coverage**: Quantitative pathway completeness assessment
+**Stratification options:** When enabled, functional profiles are stratified by taxonomic rank:
+- `none` -- Genome-level (maximum resolution)
+- `free` -- LCA-based (recommended; handles gene homology)
+- `species` / `genus` / `family` -- Broader taxonomic levels
 
-**Stratification Options:**
-When stratification is enabled, functional profiles are stratified by taxonomic rank:
-- **Genome-level (none)**: Maximum resolution, strain-specific functional analysis
-- **LCA-based (free)**: Biologically informed assignment that handles gene homology (RECOMMENDED)
-- **Species-level**: Good balance of resolution and interpretability
-- **Genus/Family-level**: Broader functional patterns
+**Key parameters:**
+- `--woltka.functional.stratification_enabled true`
+- `--woltka.functional.stratification_rank free`
 
-**Output Files:**
-- **Taxonomic results**: Same as standard Woltka analysis
-- **Functional results**: `functional_merged/merged_*.biom` tables for each functional level
-- **Per-sample functional directories**: `woltka/functional/{sample}/metacyc/` containing:
-  - `{sample}_pathway.biom` - Primary pathway abundances
-  - `{sample}_protein.biom` - Protein-level abundances
-  - `{sample}_reaction.biom` - Reaction-level abundances
-  - `{sample}_compound.biom` - Chemical compound abundances
-  - `{sample}_pathway_coverage.biom` - Pathway completeness metrics
-  - Additional hierarchy levels (enzrxn, regulation, GO, EC, etc.)
+### MetaPhlAn Analysis
 
-**Configuration Options:**
-- Stratification enabled/disabled via setup wizard
-- Taxonomic rank selection for stratification
-- All standard Woltka coverage thresholds apply to taxonomic results
+Marker gene-based taxonomic profiling with MetaPhlAn 4.
 
-### MetaPhlan Analysis  
+**MetaPhlAn version selection:**
+- `--metaphlan.metaphlan_version "4.1"` (default) -- Uses the `mpa` conda env, compatible with HUMAnN
+- `--metaphlan.metaphlan_version "4.2"` -- Uses the `mpa42` conda env, required for the vJan25 database (`mpa_vJan25_CHOCOPhlAnSGB_202503`)
 
-MetaPhlan provides efficient marker-gene based taxonomic profiling:
+> **Note:** Do not set `metaphlan_version` to `"4.2"` when `--analysis_method humann` -- HUMAnN is not yet compatible with MetaPhlAn 4.2 or the vJan25 database.
 
-**Features:**
-- Fast taxonomic classification using unique clade markers
-- Species-level resolution in most cases  
-- Optional viral organism inclusion
-- Support for GTDB taxonomy conversion
-- Merged profile generation across all samples
+**Output files:**
+- `{sample}_profile.txt` -- Individual sample profiles
+- `combined-merged_profiles.txt` -- Merged profile across all samples
+- Optional GTDB-converted profiles (`--metaphlan.use_gtdb_taxonomy true`)
 
-**Output Files:**
-- Individual sample profiles: `{sample}_profile.txt`
-- Merged profile: `combined-merged_profiles.txt`
-- Optional GTDB-converted profiles
+**Key parameters:**
+- `--metaphlan.add_viruses true` -- Include viral profiling (MetaPhlAn 4.1 only; ignored in 4.2)
+- `--metaphlan.unclassified_estimation true` -- Estimate unclassified fraction
+- `--metaphlan.use_gtdb_taxonomy true` -- Convert merged SGB profiles to GTDB taxonomy
+- `--metaphlan.keep_alignments true` -- Retain bowtie2/SAM outputs for StrainPhlAn
 
-#### MetaPhlan Configuration
+### HUMAnN Functional Profiling
 
-MetaPhlan settings are configured through the setup wizard or can be customized in configuration files:
+Comprehensive functional profiling combining MetaPhlAn taxonomic profiling with HUMAnN 4 functional analysis.
 
-- **Database**: Uses lab's MetaPhlan database (automatically detected)
-- **Index**: `latest` (automatically selects most recent available)
-- **Viral inclusion**: Optional (configure via wizard)
-- **Unclassified estimation**: Enabled by default
-- **GTDB taxonomy**: Optional conversion for merged results
+**Analysis workflow:**
+1. Quality filtering and host removal (same as other methods)
+2. MetaPhlAn taxonomic profiling
+3. Functional mapping against ChocoPhlAn + UniRef databases
+4. Gene family, pathway, and reaction quantification
+5. Cross-sample merging
 
-### HUMAnN Functional Profiling Analysis
+**Per-sample output files:**
+- `{sample}_0.log` -- Runtime log
+- `{sample}_1_metaphlan_profile.tsv` -- Taxonomic profile
+- `{sample}_2_genefamilies.tsv` -- Gene family abundances
+- `{sample}_3_reactions.tsv` -- Reaction abundances
+- `{sample}_4_pathabundance.tsv` -- Pathway abundances
 
-HUMAnN provides comprehensive functional profiling of microbial communities, combining taxonomic and functional analysis:
+**Merged output files:**
+- `merged_genefamilies.tsv`, `merged_reactions.tsv`, `merged_pathabundance.tsv`
 
-**Features:**
-- Integrated MetaPhlan4 taxonomic profiling
-- Gene family abundance quantification
-- Metabolic pathway reconstruction
-- Reaction abundance estimation
-- Multiple normalization options
-- Cross-sample comparison capabilities
+**Key parameters:**
+- `--humann.count_normalization "Adjusted CPMs"` -- Normalization mode (`"Adjusted CPMs"`, `"Adjusted RPKs"`, `"RPKs"`, `"Counts"`)
+- `--humann.memory_use maximum` -- Memory profile (`minimum`, `maximum`)
+- `--humann.merge_metaphlan_profiles true` -- Also merge MetaPhlAn profiles from HUMAnN runs
 
-**Analysis Workflow:**
-1. **Quality Control**: Same as other methods (fastp + host removal)
-2. **Taxonomic Profiling**: MetaPhlan4 generates species profiles
-3. **Functional Mapping**: Unmapped reads aligned to functional databases
-4. **Quantification**: Gene families, pathways, and reactions quantified
-5. **Merging**: Results combined across all samples
+> **Configuration note:** Overriding map params (e.g., `params.humann`) in a `-c` config file replaces the whole map. Omitted keys become null. Prefer passing individual keys on the CLI (e.g., `--humann.nucleotide_db /path/...`) to avoid this.
 
-#### HUMAnN Output Files
+## Progressive Cleanup
 
-**Per-sample files:**
-- `{sample}_0.log` - Runtime log and statistics
-- `{sample}_1_metaphlan_profile.tsv` - Taxonomic profile
-- `{sample}_2_genefamilies.tsv` - Gene family abundances (CPM normalized)
-- `{sample}_3_reactions.tsv` - Reaction abundances
-- `{sample}_4_pathabundance.tsv` - Pathway abundances
+Enable automatic removal of intermediate files during pipeline execution to conserve disk space:
 
-**Merged files:**
-- `merged_genefamilies.tsv` - Gene families across all samples
-- `merged_reactions.tsv` - Reactions across all samples  
-- `merged_pathabundance.tsv` - Pathways across all samples
-
-**Optional MetaPhlan profiles:**
-- Individual taxonomic profiles in `metaphlan/` directory
-- Merged taxonomic profile (if enabled via setup wizard)
-
-#### Advanced HUMAnN Configuration
-
-HUMAnN settings are configured through the setup wizard with the following options:
-
-- **Normalization** (use HUMAnN CLI strings; quote values with spaces):
-  - "Adjusted CPMs" (default)
-  - "Adjusted RPKs"
-  - "RPKs"
-  - "Counts"
-- **Memory Usage**: `minimum` or `maximum`
-- **MetaPhlan Profile Merging**: Optional generation of merged taxonomic profiles
-- **Database Paths**: Automatically configured for lab's HUMAnN4 installation
-  
-Legacy note: Legacy tokens are no longer supported; use the exact HUMAnN strings.
-
-### Progressive Cleanup Feature
-
-The pipeline includes an optional progressive cleanup feature to manage disk space efficiently:
-
-**How It Works:**
-- Removes intermediate files immediately after they're no longer needed
-- Maintains all final output files and important logs
-- Runs throughout pipeline execution, not just at the end
-- Provides detailed cleanup logging for transparency
-
-**Files Removed:**
-- Temporary SAM/BAM files from read mapping
-- Intermediate FASTQ files from filtering steps  
-- Temporary bowtie2 index files
-- HUMAnN temporary directories after processing
-
-**Configuration:**
-Progressive cleanup is configured during the setup wizard or can be enabled in configuration files:
 ```bash
-# In configuration file
-params.cleanup_intermediate = true
+--cleanup_intermediate true   # enabled by default
 ```
 
-**Monitoring:**
-Check cleanup progress in the generated reports:
-```bash
-tail -f results/reports/CLEANUP/progressive_cleanup.log
-```
-
-**Important:** All final analysis results, logs, and summary files are preserved regardless of cleanup settings.
+**Removed files:** Temporary SAM/BAM files, intermediate FASTQs, bowtie2 index files, and HUMAnN temp directories. All final analysis results, logs, and summaries are preserved.
 
 ## Output Files
 
-The pipeline creates a well-organized output structure in your specified results directory:
-
 ### Main Output Structure
+
 ```
 results/
-├── sample_list.tsv                 # Detected input samples
-├── processing_summary.csv          # Overall statistics
-├── {filter}-filtered-fastq/        # Quality-filtered reads
-├── {method}/                       # Analysis results (woltka/metaphlan/humann)
-└── reports/                        # Detailed logs and metrics
+├── sample_list.tsv                     # Detected input samples
+├── processing_summary.csv              # Overall statistics
+├── {filter}-filtered-fastq/            # Quality-filtered reads
+├── {method}/                           # Analysis results (woltka/metaphlan/humann)
+├── reports/                            # Detailed logs and metrics
+└── pipeline_info/                      # Nextflow timeline, report, trace, DAG
 ```
 
 ### Analysis-Specific Outputs
 
-**Woltka Analysis:**
-- `woltka/taxonomy/combined-coverage-X.biom` - BIOM tables at different coverage thresholds
-- `woltka/taxonomy/{sample}/` - Individual sample taxonomic profiles
-- `woltka/taxonomy/{sample}_processed.cov` - Coverage statistics
+**Woltka:**
+- `woltka/taxonomy/combined-coverage-X.biom` -- BIOM tables at each coverage threshold
+- `woltka/taxonomy/{sample}/` -- Per-sample taxonomic profiles
+- `woltka/taxonomy/{sample}_processed.cov` -- Coverage statistics
 
-**Woltka + Functional Analysis:**
-- **Taxonomic outputs**: Same as standard Woltka analysis in `woltka/taxonomy/`
-- **Functional outputs**:
-  - `woltka/functional_merged/merged_*.biom` - Cross-sample functional tables (18 levels)
-  - `woltka/functional/{sample}/metacyc/` - Per-sample functional results:
-    - `{sample}_pathway.biom` - Primary pathway abundances  
-    - `{sample}_protein.biom` - Protein-level abundances
-    - `{sample}_reaction.biom` - Reaction-level abundances
-    - `{sample}_compound.biom` - Chemical compound abundances
-    - `{sample}_pathway_coverage.biom` - Pathway completeness
-    - Additional levels: enzrxn, regulation, GO, EC, super_pathway, pathway_type, etc.
+**Woltka + Functional:**
+- All Woltka taxonomic outputs above
+- `woltka/functional_merged/merged_*.biom` -- Cross-sample functional tables (18 levels)
+- `woltka/functional/{sample}/metacyc/` -- Per-sample functional BIOMs (pathway, protein, reaction, compound, pathway_coverage, enzrxn, regulation, GO, EC, etc.)
 
-**MetaPhlan Analysis:**
-- `metaphlan/{sample}_profile.txt` - Individual taxonomic profiles
-- `metaphlan/combined-merged_profiles.txt` - Merged profile across samples
+**MetaPhlAn:**
+- `metaphlan/{sample}_profile.txt` -- Individual profiles
+- `metaphlan/combined-merged_profiles.txt` -- Merged profile
 
-**HUMAnN Analysis:**
-- `humann/{sample}_2_genefamilies.tsv` - Gene family abundances
-- `humann/{sample}_3_reactions.tsv` - Reaction abundances 
-- `humann/{sample}_4_pathabundance.tsv` - Pathway abundances
-- `humann/merged/merged_*.tsv` - Cross-sample merged results
-- `metaphlan/{sample}_profile.tsv` - Taxonomic profiles from HUMAnN
+**HUMAnN:**
+- `humann/{sample}_2_genefamilies.tsv` -- Gene family abundances
+- `humann/{sample}_3_reactions.tsv` -- Reaction abundances
+- `humann/{sample}_4_pathabundance.tsv` -- Pathway abundances
+- `humann/merged/merged_*.tsv` -- Cross-sample merged results
+- `metaphlan/{sample}_profile.tsv` -- MetaPhlAn profiles from HUMAnN
 
 ### Reports and Logs
-- `reports/QUALITY_FILTERING_AND_HOST_REMOVAL/` - Filtering statistics
-- `reports/{METHOD}_*/` - Analysis-specific logs
-- `reports/CLEANUP/` - Progressive cleanup logs (if enabled)
+
+- `reports/QUALITY_FILTERING_AND_HOST_REMOVAL/` -- Filtering statistics
+- `reports/{METHOD}_*/` -- Analysis-specific logs
+- `reports/CLEANUP/` -- Progressive cleanup logs (if enabled)
+- `pipeline_info/` -- Nextflow timeline, execution report, trace, and DAG
 
 ## Troubleshooting
 
-### Common Issues
+**Common issues:**
 
-**Setup and Configuration:**
-- **Missing environments**: Run the setup wizard, which will show exact `conda env create` commands for missing environments
-- **File not found errors**: Ensure FASTQ files follow the pattern `{sample}_R1.fastq.gz` and `{sample}_R2.fastq.gz`
-- **Permission errors**: Check that you have write access to your output directory
+| Problem | Solution |
+|---------|----------|
+| `ERROR ~ /abs` or path errors | Ensure `--outdir` points to a writable location (e.g., scratch space) |
+| File not found for filter script | Use absolute path to the filter script under `nextflow_scripts/common/` |
+| Missing conda environments | Run the appropriate `conda env create -f envs/<file>.yml` command |
+| FASTQ files not detected | Verify files follow the `{sample}_R1.fastq.gz` / `{sample}_R2.fastq.gz` naming pattern |
+| Low alignment rates | Verify you selected the correct host filter for your sample organism |
+| Empty BIOM tables | Check that coverage thresholds are appropriate for your data depth |
+| HUMAnN map param nulls | Override individual keys on the CLI instead of replacing the whole map in a config file |
 
-**Runtime Issues:**
-- **Memory errors**: The pipeline auto-configures memory; contact your system administrator if persistent
-- **SLURM job failures**: Check `.out` and `.err` files for SLURM-specific issues
-- **Resume failures**: Use `-resume` flag to continue interrupted pipelines
+**Debugging tips:**
+- Run `--validate_params` to print all resolved parameters before launch
+- Check `.nextflow.log` (or `logs/nextflow.log`) for pipeline execution details
+- Review SLURM `.out` / `.err` files for cluster job errors
+- Use `-resume` to avoid re-running completed steps after fixing an issue
 
-**Analysis-Specific:**
-- **Low alignment rates**: Verify you selected the correct host filter for your sample type
-- **Empty BIOM tables**: Check coverage thresholds are appropriate for your data
-- **Missing merged files**: Ensure you have multiple samples for merging processes
-
-### Getting Help
-
-1. **Check the setup wizard output** for environment and configuration issues
-2. **Review SLURM logs** (`.out` and `.err` files) for job-specific errors  
-3. **Examine Nextflow logs** (`.nextflow.log`) for pipeline execution details
-4. **Contact your system administrator** for cluster-specific issues
-
-### Performance Tips
-
-- Use the setup wizard's resource recommendations for your sample count
-- Enable progressive cleanup for large datasets to save disk space
-- Use the resume functionality (`-resume`) for interrupted runs
-- Consider the analysis method based on your research goals:
-  - **Woltka**: Most detailed taxonomic resolution
-  - **Woltka + Functional**: Combined taxonomic and functional analysis with MetaCyc database
-  - **MetaPhlan**: Fastest taxonomic profiling  
-  - **HUMAnN**: Comprehensive functional analysis with gene families and pathways
-
-## Continuous Integration
-
-This repository includes CI that performs linting and stub-run tests on every push/PR:
-
-- ShellCheck over scripts under `nextflow_scripts/`
-- YAML linting for repository YAML
-- Stub-run execution via Nextflow with `-profile test,conda` and `-profile test,docker`
-
-See `.github/workflows/ci.yml` for details.
+**Performance tips:**
+- Enable progressive cleanup (`--cleanup_intermediate true`) for large datasets
+- Adjust `--CPUS_PER_TASK` and `--TOTAL_CPUS` based on your cluster allocation
+- Choose the analysis method that fits your research question:
+  - **Woltka** for detailed taxonomic resolution
+  - **Woltka + Functional** for combined taxonomic and functional analysis
+  - **MetaPhlAn** for fast taxonomic profiling
+  - **HUMAnN** for comprehensive functional analysis with gene families and pathways
 
 ## Citation
 
-If you use this pipeline, please cite it. See `CITATION.cff` for the software citation metadata.
+If you use this pipeline, please cite it. See [`CITATION.cff`](CITATION.cff) for the software citation metadata.
+
+> This pipeline was developed collaboratively with AI assistance. The implementation focuses on reproducible, scalable metagenomics analysis workflows.
