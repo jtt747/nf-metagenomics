@@ -3,18 +3,38 @@ set -euo pipefail
 # MetaPhlan Profiling Script
 # This script runs MetaPhlan on paired-end filtered reads to generate taxonomic profiles
 # It concatenates the reads and runs MetaPhlan
+#
+# Supports MetaPhlAn 4.1.x (mpa conda env) and 4.2.x (mpa42 conda env).
+# Version is controlled by the METAPHLAN_VERSION environment variable (default: "4.1").
+#
+# Breaking changes in 4.2 handled here:
+#   --bowtie2db  -> --db_dir
+#   --bowtie2out -> --mapout  (output filename kept identical for pipeline compatibility)
+#   --add_viruses removed (was mpa3 backward-compat only)
+#   --unclassified_estimation is now the default; disable with --skip_unclassified_estimation
 
-sample_id=$1 # Sample ID
-r1_file=$2 # Filtered R1 fastq file
-r2_file=$3 # Filtered R2 fastq file
-output_dir=$4 # Output directory
-num_cpus=${5:-32}  # Use the provided number of CPUs, or default to 32 if not provided
+sample_id=$1   # Sample ID
+r1_file=$2     # Filtered R1 fastq file
+r2_file=$3     # Filtered R2 fastq file
+output_dir=$4  # Output directory
+num_cpus=${5:-32}
 
-# Initialize conda environment efficiently
+# -----------------------------------------------------------------------
+# Determine MetaPhlAn version and activate the correct conda environment
+# -----------------------------------------------------------------------
+METAPHLAN_VERSION="${METAPHLAN_VERSION:-4.1}"
+
 eval "$(conda shell.bash hook)" 2>/dev/null || source ~/.bashrc
-conda activate mpa
 
-# Check if input files exist and are not empty
+if [[ "${METAPHLAN_VERSION}" == 4.2* ]]; then
+    conda activate mpa42
+else
+    conda activate mpa
+fi
+
+# -----------------------------------------------------------------------
+# Validate inputs
+# -----------------------------------------------------------------------
 if [ ! -s "$r1_file" ] || [ ! -s "$r2_file" ]; then
     echo "Error: Input files do not exist or are empty."
     exit 1
@@ -24,92 +44,120 @@ fi
 mkdir -p "${output_dir}/metaphlan"
 mkdir -p "${output_dir}/${sample_id}"
 
-# Check for available memory - MetaPhlan 4 requires at least 15GB
+# Check for available memory - MetaPhlAn 4 requires at least 15GB
 AVAILABLE_MEMORY=$(free -g | awk '/^Mem:/{print $7}')
 if [ "${AVAILABLE_MEMORY}" -lt 15 ]; then
-    echo "Warning: MetaPhlan 4 recommends at least 15GB of available memory. Current available: ${AVAILABLE_MEMORY}GB"
+    echo "Warning: MetaPhlAn 4 recommends at least 15GB of available memory. Current available: ${AVAILABLE_MEMORY}GB"
 fi
 
-# Get MetaPhlan database settings from environment variables if set
-# Otherwise, use defaults
+# -----------------------------------------------------------------------
+# Resolve database settings
+# -----------------------------------------------------------------------
 METAPHLAN_DB_DIR="${METAPHLAN_DATABASE_DIR:-${DATABASES_DIR}/metaphlan_database_nextflow}"
 METAPHLAN_INDEX="${METAPHLAN_INDEX:-mpa_vJun23_CHOCOPhlAnSGB_202403}"
-ADD_VIRUSES_FLAG="--add_viruses"
-UNCLASSIFIED_FLAG="--unclassified_estimation"
 
-# Check if add_viruses flag should be disabled
-if [ "${METAPHLAN_ADD_VIRUSES}" = "false" ]; then
-    ADD_VIRUSES_FLAG=""
-fi
-
-# Check if unclassified estimation flag should be disabled
-if [ "${METAPHLAN_UNCLASSIFIED}" = "false" ]; then
-    UNCLASSIFIED_FLAG=""
-fi
-
-# Check if database is installed
 if [ ! -d "${METAPHLAN_DB_DIR}" ] || [ ! -f "${METAPHLAN_DB_DIR}/${METAPHLAN_INDEX}.pkl" ]; then
-    # Try standard TSCC location for metaphlan database
     TSCC_DB_DIR="/tscc/projects/ps-gilbertlab/databases/metaphlan_database_nextflow"
     if [ -d "${TSCC_DB_DIR}" ] && [ -f "${TSCC_DB_DIR}/${METAPHLAN_INDEX}.pkl" ]; then
         METAPHLAN_DB_DIR="${TSCC_DB_DIR}"
-        BOWTIE2DB_ARG="--bowtie2db ${METAPHLAN_DB_DIR}"
-    else
-        BOWTIE2DB_ARG=""
     fi
-else
-    BOWTIE2DB_ARG="--bowtie2db ${METAPHLAN_DB_DIR}"
 fi
 
-# Get the number of reads in the input fastq files for unclassified estimation
-TOTAL_READS=$(( $(zcat "$r1_file" | wc -l) / 4 ))
+# -----------------------------------------------------------------------
+# Build version-specific CLI flags
+# -----------------------------------------------------------------------
 
-# Concatenate paired-end reads for MetaPhlan
-COMBINED_FASTQ="${output_dir}/metaphlan/${sample_id}_combined.fastq.gz"
-zcat "$r1_file" "$r2_file" | gzip > "${COMBINED_FASTQ}"
+# Database directory flag: --bowtie2db (4.1) vs --db_dir (4.2)
+if [[ "${METAPHLAN_VERSION}" == 4.2* ]]; then
+    DB_ARG="--db_dir ${METAPHLAN_DB_DIR}"
+else
+    DB_ARG="--bowtie2db ${METAPHLAN_DB_DIR}"
+fi
 
-# Define bowtie2 output file path for later cleanup
+# Intermediate mapping output: --bowtie2out (4.1) vs --mapout (4.2)
+# The output filename is kept as *_bowtie2.bz2 in both cases so that
+# downstream Nextflow output declarations don't need version branching.
 BOWTIE2_OUT="${output_dir}/metaphlan/${sample_id}_bowtie2.bz2"
+if [[ "${METAPHLAN_VERSION}" == 4.2* ]]; then
+    MAPOUT_ARG="--mapout ${BOWTIE2_OUT}"
+else
+    MAPOUT_ARG="--bowtie2out ${BOWTIE2_OUT}"
+fi
 
-# Determine whether to keep alignment artifacts (SAM + bowtie2)
+# SAM output (flag unchanged across versions)
 KEEP_ALIGNMENTS="${KEEP_ALIGNMENTS:-false}"
 SAM_OUT="${output_dir}/metaphlan/${sample_id}.sam.bz2"
 SAM_ARG=""
-
 if [ "${KEEP_ALIGNMENTS}" = "true" ]; then
     SAM_ARG="-s ${SAM_OUT}"
 fi
 
-# Run MetaPhlan on concatenated reads
+# --add_viruses: supported in 4.1, removed in 4.2
+ADD_VIRUSES_ARG=""
+if [[ "${METAPHLAN_VERSION}" != 4.2* ]] && [ "${METAPHLAN_ADD_VIRUSES:-false}" = "true" ]; then
+    ADD_VIRUSES_ARG="--add_viruses"
+fi
+
+# Unclassified estimation:
+#   4.1: opt-in with --unclassified_estimation
+#   4.2: on by default; opt-out with --skip_unclassified_estimation
+if [[ "${METAPHLAN_VERSION}" == 4.2* ]]; then
+    if [ "${METAPHLAN_UNCLASSIFIED:-true}" = "false" ]; then
+        UNCLASSIFIED_ARG="--skip_unclassified_estimation"
+    else
+        UNCLASSIFIED_ARG=""
+    fi
+else
+    if [ "${METAPHLAN_UNCLASSIFIED:-true}" = "true" ]; then
+        UNCLASSIFIED_ARG="--unclassified_estimation"
+    else
+        UNCLASSIFIED_ARG=""
+    fi
+fi
+
+# -----------------------------------------------------------------------
+# Count reads for --nreads (used by unclassified estimation)
+# -----------------------------------------------------------------------
+TOTAL_READS=$(( $(zcat "$r1_file" | wc -l) / 4 ))
+
+# -----------------------------------------------------------------------
+# Concatenate paired-end reads
+# -----------------------------------------------------------------------
+COMBINED_FASTQ="${output_dir}/metaphlan/${sample_id}_combined.fastq.gz"
+zcat "$r1_file" "$r2_file" | gzip > "${COMBINED_FASTQ}"
+
+# -----------------------------------------------------------------------
+# Run MetaPhlAn
+# -----------------------------------------------------------------------
 set -o pipefail
 
 metaphlan "${COMBINED_FASTQ}" \
     --input_type fastq \
-    --bowtie2out "${BOWTIE2_OUT}" \
+    ${MAPOUT_ARG} \
     ${SAM_ARG} \
-    ${BOWTIE2DB_ARG} \
+    ${DB_ARG} \
     --nproc ${num_cpus} \
     --sample_id "${sample_id}" \
     --index ${METAPHLAN_INDEX} \
-    ${ADD_VIRUSES_FLAG} \
-    --unclassified_estimation \
-    ${UNCLASSIFIED_FLAG} \
+    ${ADD_VIRUSES_ARG} \
+    ${UNCLASSIFIED_ARG} \
     --nreads ${TOTAL_READS} \
-    -o "${output_dir}/metaphlan/${sample_id}_profile.txt" 2>&1 | tee ${output_dir}/metaphlan/${sample_id}_metaphlan.log
+    -o "${output_dir}/metaphlan/${sample_id}_profile.txt" \
+    2>&1 | tee "${output_dir}/metaphlan/${sample_id}_metaphlan.log"
 
-# Check metaphlan exit status
 if [ $? -ne 0 ]; then
     echo "Error: metaphlan failed"
     exit 1
 fi
 
-# Check if metaphlan output file exists
 if [ ! -f "${output_dir}/metaphlan/${sample_id}_profile.txt" ]; then
     echo "Error: metaphlan output file does not exist."
     exit 1
 fi
 
+# -----------------------------------------------------------------------
 # Clean up intermediate files
+# -----------------------------------------------------------------------
 rm -f "${COMBINED_FASTQ}"
 
 if [ "${KEEP_ALIGNMENTS}" != "true" ]; then
@@ -119,8 +167,7 @@ fi
 
 find "${output_dir}/metaphlan" -name "${sample_id}*.tmp.*" -type f -delete 2>/dev/null || true
 
-# Create marker for completion
-touch ${output_dir}/metaphlan/${sample_id}_metaphlan_completed
+# Create completion marker
+touch "${output_dir}/metaphlan/${sample_id}_metaphlan_completed"
 
-# Deactivate conda environment
-conda deactivate 
+conda deactivate

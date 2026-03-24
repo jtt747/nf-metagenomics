@@ -105,13 +105,24 @@ params.metaphlan = [
     
     // MetaPhlan index version to use
     // Default: "latest" - Uses the latest available database
-    // To specify a specific version (e.g., "mpa_vJan21_CHOCOPhlAnSGB_202103")
+    // To specify a specific version (e.g., "mpa_vJan25_CHOCOPhlAnSGB_202503")
     index: "latest",
+
+    // MetaPhlAn tool version series: "4.1" (default) or "4.2"
+    // "4.1" activates the 'mpa' conda env (MetaPhlAn 4.1.x, compatible with HUMAnN)
+    // "4.2" activates the 'mpa42' conda env (MetaPhlAn 4.2.x, required for vJan25 database)
+    // NOTE: Do NOT set to "4.2" when analysis_method = "humann" — HUMAnN is not yet
+    //       compatible with the vJan25 database or the MetaPhlAn 4.2 API changes.
+    metaphlan_version: "4.1",
     
     // Include viral organisms in the profiling
+    // NOTE: --add_viruses was removed in MetaPhlAn 4.2 (was mpa3 backward-compat only).
+    //       This flag is silently ignored when metaphlan_version = "4.2".
     add_viruses: false,
     
     // Estimate the unclassified fraction of the metagenome
+    // In MetaPhlAn 4.1: opt-in (this enables --unclassified_estimation)
+    // In MetaPhlAn 4.2: on by default; setting false adds --skip_unclassified_estimation
     unclassified_estimation: true,
     
     // Convert SGB profiles to GTDB taxonomy in merged results
@@ -397,12 +408,10 @@ process METAPHLAN_READ_MAPPING_AND_CLASSIFICATION {
     path "metaphlan/${sample_id}.sam.bz2", emit: sam_output, optional: true
 
     script:
-    def metaphlan_db_arg = params.metaphlan.database_dir ? "--bowtie2db ${params.metaphlan.database_dir}" : ""
     // Use HUMAnN's MetaPhlAn index when running HUMAnN, otherwise use regular MetaPhlAn index
     def metaphlan_index = params.analysis_method == "humann" ? params.humann.metaphlan_index : params.metaphlan.index
-    def metaphlan_index_arg = "--index ${metaphlan_index}"
-    def metaphlan_viruses_arg = params.metaphlan.add_viruses ? "--add_viruses" : ""
-    def metaphlan_unclassified_arg = params.metaphlan.unclassified_estimation ? "--unclassified_estimation" : ""
+    // metaphlan_version controls which conda env and CLI flags are used inside the shell script
+    def metaphlan_version = params.metaphlan.metaphlan_version ?: "4.1"
     
     """
     export DATABASES_DIR="${params.databases_dir}"
@@ -414,6 +423,7 @@ process METAPHLAN_READ_MAPPING_AND_CLASSIFICATION {
     export METAPHLAN_ADD_VIRUSES=${params.metaphlan.add_viruses}
     export METAPHLAN_UNCLASSIFIED=${params.metaphlan.unclassified_estimation}
     export KEEP_ALIGNMENTS=${params.metaphlan.keep_alignments}
+    export METAPHLAN_VERSION="${metaphlan_version}"
     
     # Run the MetaPhlan processing script
     bash ${params.metaphlan_script} "$sample_id" "$r1_filtered" "$r2_filtered" . ${task.cpus}

@@ -1,0 +1,17 @@
+name: mpa42
+channels:
+  - conda-forge
+  - bioconda
+  - defaults
+dependencies:
+  - python=3.10
+  - metaphlan=4.2.4
+  - bowtie2=2.5.4
+  - minimap2
+  - diamond=2.1.11
+  - numpy
+  - pandas
+  - scipy
+  - pip
+  - pip:
+    - biom-format==2.1.16
