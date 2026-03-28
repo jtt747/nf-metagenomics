@@ -150,8 +150,11 @@ if [[ "${HUMANN_VERSION}" == 3* ]]; then
     cp "${humann_output_dir}/${sample_id}_pathcoverage.tsv"  "${output_dir}/${sample_id}_3_pathcoverage.tsv"
     cp "${humann_output_dir}/${sample_id}_pathabundance.tsv" "${output_dir}/${sample_id}_4_pathabundance.tsv"
 
-    # Post-hoc normalization with humann_renorm_table (replaces --count-normalization)
-    # Only normalise if not requesting raw counts; HUMAnN 3 outputs RPKs by default.
+    # Post-hoc normalisation with humann_renorm_table (HUMAnN 3 replacement for --count-normalization).
+    # HUMAnN 3 always outputs RPKs natively; true raw counts are not available.
+    # "RPKs"   → skip renorm; leave files in native RPK units.
+    # "Counts" → skip renorm; treated as RPKs because HUMAnN 3 cannot produce true raw counts.
+    # Anything else (e.g. "Adjusted CPMs") → renormalise to CPM via humann_renorm_table.
     if [ "${HUMANN_COUNT_NORMALIZATION}" != "Counts" ] && [ "${HUMANN_COUNT_NORMALIZATION}" != "RPKs" ]; then
         for f in "${output_dir}/${sample_id}_2_genefamilies.tsv" \
                   "${output_dir}/${sample_id}_3_pathcoverage.tsv" \

@@ -163,8 +163,22 @@ params.humann = [
     metaphlan_index: "mpa_vOct22_CHOCOPhlAnSGB_202403",
     
     // Normalization
-    // HUMAnN 4: passed as --count-normalization. Valid: "Adjusted CPMs" | "Adjusted RPKs" | "RPKs" | "Counts"
-    // HUMAnN 3: "Counts" / "RPKs" = no renorm (raw RPKs); anything else → humann_renorm_table --units cpm
+    // Controls how gene family / pathway abundance values are scaled after alignment.
+    //
+    // HUMAnN 4 — value is passed directly to --count-normalization:
+    //   "Adjusted CPMs"  → copies per million, length- and depth-normalised   (recommended)
+    //   "Adjusted RPKs"  → reads per kilobase, with genome-coverage adjustment
+    //   "RPKs"           → reads per kilobase (length-normalised; NOT depth-normalised)
+    //   "Counts"         → raw read counts (no normalisation of any kind)
+    //
+    // HUMAnN 3 — does not support --count-normalization; post-hoc renorm is applied instead:
+    //   HUMAnN 3 always outputs RPKs natively. This parameter controls what happens next:
+    //   "Adjusted CPMs"  → humann_renorm_table --units cpm  (recommended; matches HUMAnN 4 default)
+    //   "RPKs"           → no renorm; files are left in native RPK units
+    //   "Counts"         → no renorm; files are left in native RPK units
+    //                      NOTE: HUMAnN 3 cannot produce true raw counts; "Counts" here is
+    //                      equivalent to "RPKs" and is accepted only for parameter compatibility
+    //                      with HUMAnN 4 runs.
     count_normalization: "Adjusted CPMs",
     
     // Memory use: "minimum" or "maximum"
