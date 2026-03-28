@@ -1,0 +1,14 @@
+name: humann3
+channels:
+  - conda-forge
+  - bioconda
+  - defaults
+dependencies:
+  - python=3.10
+  - bowtie2=2.5.4
+  - diamond=2.1.11
+  - pip
+  - pip:
+    - humann==3.9
+    - metaphlan==4.1.1
+    - biom-format==2.1.16

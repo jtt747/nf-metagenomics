@@ -29,6 +29,7 @@ Nextflow pipeline for shotgun metagenomic analysis with support for Woltka, Meta
   - [Woltka + Functional Analysis](#woltka--functional-analysis)
   - [MetaPhlAn Analysis](#metaphlan-analysis)
   - [HUMAnN Functional Profiling](#humann-functional-profiling)
+  - [Host Depletion Only (SRA)](#host-depletion-only-sra)
 - [Progressive Cleanup](#progressive-cleanup)
 - [Output Files](#output-files)
   - [Main Output Structure](#main-output-structure)
@@ -59,19 +60,22 @@ nextflow run /path/to/nf-metagenomics/nextflow_scripts/metagenomics_pipeline.nf 
 
 1. **Sample Detection** -- Automatic discovery and validation of paired-end FASTQ files (`*_R1.fastq.gz` / `*_R2.fastq.gz`)
 2. **Quality Filtering & Host Removal** -- fastp for adapter/quality trimming, minimap2 for host genome decontamination
-3. **Analysis** -- Choose one of four methods:
+3. **Analysis** -- Choose one of five methods:
    - **Woltka** -- Bowtie2 read mapping + WoL2 taxonomic classification
    - **Woltka + Functional** -- Taxonomic classification plus MetaCyc functional profiling with optional stratification
    - **MetaPhlAn** -- Marker gene-based taxonomic profiling (supports MetaPhlAn 4.1 and 4.2)
-   - **HUMAnN** -- Functional profiling with HUMAnN 4 (includes MetaPhlAn taxonomic profiling)
+   - **HUMAnN** -- Functional profiling with HUMAnN 3.9 or 4 (includes MetaPhlAn taxonomic profiling)
+   - **Host Depletion Only** -- Host removal without quality trimming, for SRA deposition
 4. **Results Compilation** -- Merged tables, BIOM outputs, and a processing summary CSV
 
 ## Features
 
-- **Multi-method analysis**: Woltka, Woltka + Functional, MetaPhlAn, and HUMAnN in a single pipeline
+- **Multi-method analysis**: Woltka, Woltka + Functional, MetaPhlAn, HUMAnN, and Host Depletion Only in a single pipeline
+- **HUMAnN 3.9 and 4 support**: Use `--humann.humann_version "3"` for HUMAnN 3.9 (`humann3` env) or `"4"` (default) for HUMAnN 4
 - **MetaPhlAn 4.1 and 4.2 support**: Use `--metaphlan.metaphlan_version "4.2"` for the vJan25 database; defaults to 4.1
 - **Advanced functional profiling**: Complete MetaCyc functional hierarchy (up to 18 levels) with optional taxonomic stratification
-- **Flexible host filtering**: Human (GRCh38-T2T), mouse (GRCm39), and PhiX-only filter scripts
+- **SRA-ready host depletion**: `host_depletion` method runs minimap2 on raw reads only (no fastp) for public data submission
+- **Flexible host filtering**: Human (GRCh38-T2T), mouse (GRCm39), and PhiX-only filter scripts; hostonly variants available for SRA use
 - **StrainPhlAn compatibility**: `--metaphlan.keep_alignments true` retains bowtie2/SAM artifacts for downstream strain analysis
 - **BIOM table generation**: Configurable coverage thresholds for Woltka analysis
 - **Progressive cleanup**: Optional intermediate file removal to conserve disk space
@@ -86,11 +90,14 @@ nf-metagenomics/
 │   ├── metagenomics_pipeline.nf        # Main Nextflow pipeline
 │   ├── submit_pipeline.sh              # Example SLURM submission script
 │   ├── common/
-│   │   ├── grch38-t2ty-phix-filter.sh  # Human host + PhiX removal
-│   │   ├── GRCm39-phix-filter.sh       # Mouse host + PhiX removal
-│   │   ├── phix-filter.sh              # PhiX-only removal
-│   │   ├── generate_sample_list.py     # Paired FASTQ discovery
-│   │   └── processing_summary.py       # Summary CSV generator
+│   │   ├── grch38-t2ty-phix-filter.sh      # Human host + PhiX removal (with fastp)
+│   │   ├── grch38-t2ty-phix-hostonly.sh    # Human host + PhiX removal (no fastp, SRA)
+│   │   ├── GRCm39-phix-filter.sh           # Mouse host + PhiX removal (with fastp)
+│   │   ├── GRCm39-phix-hostonly.sh         # Mouse host + PhiX removal (no fastp, SRA)
+│   │   ├── phix-filter.sh                  # PhiX-only removal (with fastp)
+│   │   ├── phix-hostonly.sh                # PhiX-only removal (no fastp, SRA)
+│   │   ├── generate_sample_list.py         # Paired FASTQ discovery
+│   │   └── processing_summary.py           # Summary CSV generator
 │   ├── woltka/
 │   │   ├── bowtie2-woltka-coverage.sh  # Bowtie2 → Woltka classify
 │   │   ├── woltka-functional-profiling.sh
@@ -112,7 +119,8 @@ nf-metagenomics/
 │   ├── woltka.yml                      # nf-woltka env (QC, host filter, Woltka)
 │   ├── mpa.yml                         # mpa env (MetaPhlAn 4.1)
 │   ├── mpa42.yml                       # mpa42 env (MetaPhlAn 4.2)
-│   └── humann.yml                      # humann env (HUMAnN 4 + MetaPhlAn 4.1)
+│   ├── humann.yml                      # humann env (HUMAnN 4 + MetaPhlAn 4.1)
+│   └── humann3.yml                     # humann3 env (HUMAnN 3.9 + MetaPhlAn 4.1)
 ├── docs/
 │   └── USAGE.md                        # Complete parameters reference
 ├── nextflow.config                     # Base config (resources, reports)
@@ -140,10 +148,11 @@ The pipeline uses pre-built named conda environments activated via `conf/conda.c
 
 | Env Name | YAML File | Used By | Key Software |
 |----------|-----------|---------|--------------|
-| `nf-woltka` | `envs/woltka.yml` | All methods (QC, host filter, Woltka, merge, summary) | Python 3.9, fastp 0.22, minimap2 2.22, samtools 1.15, woltka 0.1.6, biom-format 2.1.15 |
+| `nf-woltka` | `envs/woltka.yml` | All methods (QC, host filter, Woltka, host_depletion, merge, summary) | Python 3.9, fastp 0.22, minimap2 2.22, samtools 1.15, woltka 0.1.6, biom-format 2.1.15 |
 | `mpa` | `envs/mpa.yml` | MetaPhlAn 4.1 | Python 3.8, MetaPhlAn 4.1.1, bowtie2 2.5.4, diamond 2.1.11, biom-format 2.1.16 |
 | `mpa42` | `envs/mpa42.yml` | MetaPhlAn 4.2 | Python 3.10, MetaPhlAn 4.2.4, bowtie2 2.5.4, minimap2, diamond 2.1.11, biom-format 2.1.16 |
-| `humann` | `envs/humann.yml` | HUMAnN | Python 3.10, HUMAnN 4.0.0a1, MetaPhlAn 4.1.1, bowtie2 2.5.4, diamond 2.1.11, biom-format 2.1.16 |
+| `humann` | `envs/humann.yml` | HUMAnN 4 | Python 3.10, HUMAnN 4.0.0a1, MetaPhlAn 4.1.1, bowtie2 2.5.4, diamond 2.1.11, biom-format 2.1.16 |
+| `humann3` | `envs/humann3.yml` | HUMAnN 3.9 | Python 3.10, HUMAnN 3.9, MetaPhlAn 4.1.1, bowtie2 2.5.4, diamond 2.1.11, biom-format 2.1.16 |
 
 > **Note:** The `humann.yml` file defines `name: humann-test` but the pipeline expects the environment to be named `humann`. Either rename after creation (`conda rename -n humann-test humann`) or create with an explicit name: `conda env create -f envs/humann.yml -n humann`.
 
@@ -189,7 +198,7 @@ echo 'export NXF_JAVA_HOME=$HOME/miniconda3/envs/nxf17' >> ~/.bashrc
 Create the environments you need based on your analysis method:
 
 ```bash
-# Required for all methods (QC, host filtering, Woltka)
+# Required for all methods (QC, host filtering, Woltka, host_depletion)
 conda env create -f envs/woltka.yml
 
 # Required for MetaPhlAn 4.1 analysis (and HUMAnN which uses MetaPhlAn internally)
@@ -198,8 +207,11 @@ conda env create -f envs/mpa.yml
 # Required for MetaPhlAn 4.2 analysis (vJan25 database)
 conda env create -f envs/mpa42.yml
 
-# Required for HUMAnN analysis (create with correct name)
+# Required for HUMAnN 4 analysis (create with correct name)
 conda env create -f envs/humann.yml -n humann
+
+# Required for HUMAnN 3.9 analysis
+conda env create -f envs/humann3.yml
 ```
 
 ### Verifying Installation
@@ -383,31 +395,77 @@ Marker gene-based taxonomic profiling with MetaPhlAn 4.
 
 ### HUMAnN Functional Profiling
 
-Comprehensive functional profiling combining MetaPhlAn taxonomic profiling with HUMAnN 4 functional analysis.
+Comprehensive functional profiling combining MetaPhlAn taxonomic profiling with HUMAnN functional analysis. Supports both HUMAnN 3.9 and HUMAnN 4.
+
+**HUMAnN version selection:**
+- `--humann.humann_version "4"` (default) -- Uses the `humann` conda env, ChocoPhlAn paired with `mpa_vOct22_CHOCOPhlAnSGB_202403`
+- `--humann.humann_version "3"` -- Uses the `humann3` conda env, ChocoPhlAn paired with `mpa_vJun23_CHOCOPhlAnSGB_202307`
+
+All version differences (output naming, normalization flags, MetaPhlAn profile extraction) are handled internally -- downstream merging is unaffected regardless of which version is used.
 
 **Analysis workflow:**
 1. Quality filtering and host removal (same as other methods)
-2. MetaPhlAn taxonomic profiling
+2. MetaPhlAn taxonomic profiling (internal to HUMAnN)
 3. Functional mapping against ChocoPhlAn + UniRef databases
-4. Gene family, pathway, and reaction quantification
+4. Gene family, pathway, and reaction/coverage quantification
 5. Cross-sample merging
 
-**Per-sample output files:**
+**Per-sample output files** (both versions use this naming):
 - `{sample}_0.log` -- Runtime log
 - `{sample}_1_metaphlan_profile.tsv` -- Taxonomic profile
 - `{sample}_2_genefamilies.tsv` -- Gene family abundances
-- `{sample}_3_reactions.tsv` -- Reaction abundances
 - `{sample}_4_pathabundance.tsv` -- Pathway abundances
+- `{sample}_3_reactions.tsv` -- Reaction abundances (HUMAnN 4 only)
+- `{sample}_3_pathcoverage.tsv` -- Pathway coverage fractions (HUMAnN 3 only)
 
 **Merged output files:**
-- `merged_genefamilies.tsv`, `merged_reactions.tsv`, `merged_pathabundance.tsv`
+- HUMAnN 4: `merged_genefamilies.tsv`, `merged_reactions.tsv`, `merged_pathabundance.tsv`
+- HUMAnN 3: `merged_genefamilies.tsv`, `merged_pathcoverage.tsv`, `merged_pathabundance.tsv`
 
 **Key parameters:**
+- `--humann.humann_version "3"` -- Use HUMAnN 3.9 instead of HUMAnN 4
+- `--humann.metaphlan_index "mpa_vJun23_CHOCOPhlAnSGB_202307"` -- MetaPhlAn index for HUMAnN 3.9
+- `--humann.metaphlan_index "mpa_vOct22_CHOCOPhlAnSGB_202403"` -- MetaPhlAn index for HUMAnN 4 (default)
 - `--humann.count_normalization "Adjusted CPMs"` -- Normalization mode (`"Adjusted CPMs"`, `"Adjusted RPKs"`, `"RPKs"`, `"Counts"`)
 - `--humann.memory_use maximum` -- Memory profile (`minimum`, `maximum`)
 - `--humann.merge_metaphlan_profiles true` -- Also merge MetaPhlAn profiles from HUMAnN runs
 
 > **Configuration note:** Overriding map params (e.g., `params.humann`) in a `-c` config file replaces the whole map. Omitted keys become null. Prefer passing individual keys on the CLI (e.g., `--humann.nucleotide_db /path/...`) to avoid this.
+
+### Host Depletion Only (SRA)
+
+Removes host reads from raw FASTQ files **without** fastp quality trimming, producing reads suitable for public deposition to NCBI SRA or equivalent repositories.
+
+**Why a separate method?** Standard pipeline runs (all other methods) apply fastp quality trimming before host removal. SRA submission guidelines require host-depleted reads that have not been quality-processed. This method preserves the original base qualities and read lengths while only removing human/mouse/PhiX sequences.
+
+**Filter scripts for this method** (use the `*-hostonly.sh` variants, not the standard `*-filter.sh` scripts):
+
+| Host | Filter script |
+|------|--------------|
+| Human (GRCh38 + T2T-Y + PhiX) | `nextflow_scripts/common/grch38-t2ty-phix-hostonly.sh` |
+| Mouse (GRCm39 + PhiX) | `nextflow_scripts/common/GRCm39-phix-hostonly.sh` |
+| PhiX only | `nextflow_scripts/common/phix-hostonly.sh` |
+
+**Example command (TSCC, human samples):**
+
+```bash
+nextflow -log logs/nextflow.log run \
+  /tscc/projects/ps-gilbertlab/nf-metagenomics/nextflow_scripts/metagenomics_pipeline.nf \
+  --analysis_method host_depletion \
+  --fastq_dir /tscc/lustre/ddn/scratch/YOUR_USERNAME/PROJECT/FASTQ \
+  --outdir /tscc/lustre/ddn/scratch/YOUR_USERNAME/PROJECT/results \
+  --filter_script /tscc/projects/ps-gilbertlab/nf-metagenomics/nextflow_scripts/common/grch38-t2ty-phix-hostonly.sh \
+  --databases_dir /tscc/projects/ps-gilbertlab/databases \
+  -c /tscc/projects/ps-gilbertlab/nf-metagenomics/conf/conda.config \
+  -c /tscc/projects/ps-gilbertlab/nf-metagenomics/conf/tscc.config
+```
+
+**Output files:**
+- `host-depleted-fastq/{sample}_R1.hostdepleted.fastq.gz`
+- `host-depleted-fastq/{sample}_R2.hostdepleted.fastq.gz`
+- `processing_summary.csv` -- read counts before and after host removal per sample
+
+No profiling, merging, or BIOM generation is performed.
 
 ## Progressive Cleanup
 
@@ -427,7 +485,8 @@ Enable automatic removal of intermediate files during pipeline execution to cons
 results/
 ├── sample_list.tsv                     # Detected input samples
 ├── processing_summary.csv              # Overall statistics
-├── {filter}-filtered-fastq/            # Quality-filtered reads
+├── {filter}-filtered-fastq/            # Quality-filtered reads (fastp + host removal)
+├── host-depleted-fastq/                # Host-only-removed reads (host_depletion method)
 ├── {method}/                           # Analysis results (woltka/metaphlan/humann)
 ├── reports/                            # Detailed logs and metrics
 └── pipeline_info/                      # Nextflow timeline, report, trace, DAG
@@ -449,12 +508,23 @@ results/
 - `metaphlan/{sample}_profile.txt` -- Individual profiles
 - `metaphlan/combined-merged_profiles.txt` -- Merged profile
 
-**HUMAnN:**
+**HUMAnN 4:**
 - `humann/{sample}_2_genefamilies.tsv` -- Gene family abundances
 - `humann/{sample}_3_reactions.tsv` -- Reaction abundances
 - `humann/{sample}_4_pathabundance.tsv` -- Pathway abundances
-- `humann/merged/merged_*.tsv` -- Cross-sample merged results
+- `humann/merged/merged_genefamilies.tsv`, `merged_reactions.tsv`, `merged_pathabundance.tsv`
 - `metaphlan/{sample}_profile.tsv` -- MetaPhlAn profiles from HUMAnN
+
+**HUMAnN 3:**
+- `humann/{sample}_2_genefamilies.tsv` -- Gene family abundances
+- `humann/{sample}_3_pathcoverage.tsv` -- Pathway coverage fractions
+- `humann/{sample}_4_pathabundance.tsv` -- Pathway abundances
+- `humann/merged/merged_genefamilies.tsv`, `merged_pathcoverage.tsv`, `merged_pathabundance.tsv`
+- `metaphlan/{sample}_profile.tsv` -- MetaPhlAn profiles from HUMAnN
+
+**Host Depletion Only:**
+- `host-depleted-fastq/{sample}_R1.hostdepleted.fastq.gz`
+- `host-depleted-fastq/{sample}_R2.hostdepleted.fastq.gz`
 
 ### Reports and Logs
 
@@ -476,6 +546,8 @@ results/
 | Low alignment rates | Verify you selected the correct host filter for your sample organism |
 | Empty BIOM tables | Check that coverage thresholds are appropriate for your data depth |
 | HUMAnN map param nulls | Override individual keys on the CLI instead of replacing the whole map in a config file |
+| HUMAnN 3 MetaPhlAn index not found | Ensure `--humann.metaphlan_index` matches the actual index in your database dir (e.g. `mpa_vJun23_CHOCOPhlAnSGB_202307`) |
+| Wrong merged file for HUMAnN 3 | HUMAnN 3 produces `merged_pathcoverage.tsv`, not `merged_reactions.tsv` -- this is expected and correct |
 
 **Debugging tips:**
 - Run `--validate_params` to print all resolved parameters before launch
@@ -491,6 +563,7 @@ results/
   - **Woltka + Functional** for combined taxonomic and functional analysis
   - **MetaPhlAn** for fast taxonomic profiling
   - **HUMAnN** for comprehensive functional analysis with gene families and pathways
+  - **Host Depletion Only** when you only need SRA-ready host-removed reads (fastest, no profiling)
 
 ## Citation
 

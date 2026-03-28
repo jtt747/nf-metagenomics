@@ -138,22 +138,37 @@ params.metaphlan = [
 // Only used when analysis_method = "humann"
 // =====================================================================
 params.humann = [
+    // HUMAnN tool version series: "4" (default) or "3"
+    // "4" activates the 'humann' conda env  (HUMAnN 4.0.0a1 + MetaPhlAn 4.1.1)
+    // "3" activates the 'humann3' conda env (HUMAnN 3.9    + MetaPhlAn 4.1.1)
+    //
+    // Behavioural differences at runtime:
+    //   HUMAnN 3: no --count-normalization (post-hoc humann_renorm_table used instead)
+    //             no --utility-database flag
+    //             outputs *_pathcoverage.tsv instead of *_reactions.tsv
+    //             MetaPhlAn profile extracted from temp dir
+    //   All version differences are handled inside humann-profiling.sh; downstream
+    //   Nextflow declarations and the merge script are unaffected.
+    humann_version: "4",
+
     // Path to HUMAnN databases
     nucleotide_db: "${params.databases_dir}/dbhumann4_nextflow/chocophlan",
     protein_db: "${params.databases_dir}/dbhumann4_nextflow/uniref",
     utility_mapping_db: "${params.databases_dir}/dbhumann4_nextflow/utility_mapping",
     
-    // MetaPhlAn 4 index for use with HUMAnN 4
-    // IMPORTANT: When analysis_method = "humann", this index will be used for both
-    // standalone MetaPhlAn profiling and within the HUMAnN pipeline to ensure consistency
+    // MetaPhlAn index used inside HUMAnN — must match the paired ChocoPhlAn database:
+    //   HUMAnN 4  → vOct22  (mpa_vOct22_CHOCOPhlAnSGB_202403)  override with --humann.metaphlan_index
+    //   HUMAnN 3.9 → vJun23 (mpa_vJun23_CHOCOPhlAnSGB_202307)  override with --humann.metaphlan_index
+    // Do not change either to vJan25 until HUMAnN ships an official vJan25 chocophlan DB.
     metaphlan_index: "mpa_vOct22_CHOCOPhlAnSGB_202403",
     
-    // Normalization - HUMAnN 4 CLI strings only (quote values with spaces)
-    // Valid choices: "Adjusted CPMs" | "Adjusted RPKs" | "RPKs" | "Counts"
+    // Normalization
+    // HUMAnN 4: passed as --count-normalization. Valid: "Adjusted CPMs" | "Adjusted RPKs" | "RPKs" | "Counts"
+    // HUMAnN 3: "Counts" / "RPKs" = no renorm (raw RPKs); anything else → humann_renorm_table --units cpm
     count_normalization: "Adjusted CPMs",
     
-    // Memory use options
-    memory_use: "maximum",  // Options: "minimum", "medium", "maximum"
+    // Memory use: "minimum" or "maximum"
+    memory_use: "maximum",
     
     // Flag to merge MetaPhlAn profiles when running HUMAnN
     merge_metaphlan_profiles: true
@@ -303,6 +318,54 @@ process QUALITY_FILTERING_AND_HOST_REMOVAL {
     """
     printf "" | gzip > ${sample_id}_R1.trimmed.fastq.gz
     printf "" | gzip > ${sample_id}_R2.trimmed.fastq.gz
+    """
+}
+
+// Process 1B: Host Depletion Only
+// Removes host reads from raw FASTQ files WITHOUT quality trimming (fastp).
+// Produces SRA-ready host-depleted reads for public deposition.
+// Use --analysis_method host_depletion with a *-hostonly.sh filter script.
+process HOST_DEPLETION_ONLY {
+    label 'host_filter'
+    tag "$sample_id"
+    publishDir "${params.output_dir}/host-depleted-fastq", mode: 'copy'
+
+    input:
+    tuple val(sample_id), path(r1), path(r2)
+
+    output:
+    tuple val(sample_id), path("${sample_id}_R1.hostdepleted.fastq.gz"), path("${sample_id}_R2.hostdepleted.fastq.gz")
+
+    when:
+    params.analysis_method == "host_depletion"
+
+    script:
+    """
+    export DATABASES_DIR="${params.databases_dir}"
+    export OMP_NUM_THREADS=${task.cpus}
+    bash --noprofile --norc ${params.filter_script} "$sample_id" "$r1" "$r2" "${params.output_dir}/host-depleted-fastq" ${task.cpus}
+
+    # Count reads before and after host removal
+    total_reads_before=\$(zcat "$r1" "$r2" | wc -l)
+    total_reads_before=\$((total_reads_before / 4))
+
+    total_reads_after=\$(zcat "${params.output_dir}/host-depleted-fastq/${sample_id}_R1.hostdepleted.fastq.gz" \
+                              "${params.output_dir}/host-depleted-fastq/${sample_id}_R2.hostdepleted.fastq.gz" | wc -l)
+    total_reads_after=\$((total_reads_after / 4))
+
+    # Write filtering log to same dir as QC step so processing_summary.py can find it
+    mkdir -p "${params.output_dir}/reports/QUALITY_FILTERING_AND_HOST_REMOVAL"
+    echo -e "Sample ID: $sample_id\nTotal reads before filtering: \$total_reads_before\nTotal reads after filtering: \$total_reads_after" \
+        > "${params.output_dir}/reports/QUALITY_FILTERING_AND_HOST_REMOVAL/${sample_id}_filtering_log.txt"
+
+    cp "${params.output_dir}/host-depleted-fastq/${sample_id}_R1.hostdepleted.fastq.gz" .
+    cp "${params.output_dir}/host-depleted-fastq/${sample_id}_R2.hostdepleted.fastq.gz" .
+    """
+
+    stub:
+    """
+    printf "" | gzip > ${sample_id}_R1.hostdepleted.fastq.gz
+    printf "" | gzip > ${sample_id}_R2.hostdepleted.fastq.gz
     """
 }
 
@@ -816,13 +879,18 @@ process HUMANN_FUNCTIONAL_PROFILING {
     tuple val(sample_id), path(r1_filtered), path(r2_filtered)
     
     output:
+    // The middle-file slot (_3_*) is version-dependent so it is emitted separately
+    // below rather than embedded in this tuple, keeping tuple indices stable.
     tuple val(sample_id), 
           path("${sample_id}_0.log"), 
           path("${sample_id}_1_metaphlan_profile.tsv"), 
           path("${sample_id}_2_genefamilies.tsv"), 
-          path("${sample_id}_3_reactions.tsv"), 
           path("${sample_id}_4_pathabundance.tsv"), 
           emit: humann_results
+    // HUMAnN 4 produces reaction abundances (CPM); HUMAnN 3 produces pathway coverage (0-1 fraction).
+    // Exactly one of these two will be present per sample depending on humann_version.
+    path "${sample_id}_3_reactions.tsv",   emit: reactions_output,   optional: true
+    path "${sample_id}_3_pathcoverage.tsv", emit: pathcoverage_output, optional: true
     path "metaphlan_output/${sample_id}_profile.tsv", emit: profile_output
     path "metaphlan_output/${sample_id}_bowtie2.bz2", emit: humann_bowtie2_output, optional: true
     path "metaphlan_output/${sample_id}.sam.bz2", emit: humann_sam_output, optional: true
@@ -832,6 +900,7 @@ process HUMANN_FUNCTIONAL_PROFILING {
     
     script:
     def db_dir = params.metaphlan.database_dir ? params.metaphlan.database_dir : "${params.databases_dir}/metaphlan"
+    def humann_version = params.humann.humann_version ?: "4"
     """
     # Set essential environment variables for database paths
     export DATABASES_DIR="${params.databases_dir}"
@@ -847,6 +916,7 @@ process HUMANN_FUNCTIONAL_PROFILING {
     export HUMANN_UTILITY_DB="${params.humann.utility_mapping_db}"
     export HUMANN_MEMORY_USE="${params.humann.memory_use ?: "maximum"}"
     export HUMANN_COUNT_NORMALIZATION="${params.humann.count_normalization ?: "Adjusted CPMs"}"
+    export HUMANN_VERSION="${humann_version}"
     
     # Run the HUMAnN profiling script
     bash ${params.humann_script} "${sample_id}" "${r1_filtered}" "${r2_filtered}" "." "${task.cpus}"
@@ -900,6 +970,8 @@ process HUMANN_FUNCTIONAL_PROFILING {
     echo -e "pathway\t${sample_id}" > ${sample_id}_4_pathabundance.tsv
     cp ${sample_id}_1_metaphlan_profile.tsv metaphlan_output/${sample_id}_profile.tsv
     """
+    // Note: stub always creates _3_reactions.tsv so the reactions_output emit is satisfied.
+    // When humann_version = "3", the real run produces _3_pathcoverage.tsv instead.
 }
 
 // Process 3D: Merge HUMAnN Results
@@ -1001,6 +1073,9 @@ process GENERATE_PROCESSING_SUMMARY {
     } else if (params.analysis_method == "woltka_functional") {
         reports_dir = "${params.output_dir}/reports/WOLTKA_FUNCTIONAL_PROFILING"
         alignment_dir = "${params.output_dir}/reports/WOLTKA_READ_MAPPING_AND_CLASSIFICATION"
+    } else if (params.analysis_method == "host_depletion") {
+        reports_dir = "${params.output_dir}/reports/QUALITY_FILTERING_AND_HOST_REMOVAL"
+        alignment_dir = "${params.output_dir}/reports/QUALITY_FILTERING_AND_HOST_REMOVAL"
     } else {
         // Default woltka case
         reports_dir = "${params.output_dir}/reports/WOLTKA_READ_MAPPING_AND_CLASSIFICATION"
@@ -1022,6 +1097,7 @@ process GENERATE_PROCESSING_SUMMARY {
 else
     conda activate nf-woltka
 fi
+    # host_depletion uses nf-woltka (already activated above via the else branch)
     
     # Create alignment directory if it doesn't exist (prevent script failure)
     mkdir -p "${reports_dir}"
@@ -1063,7 +1139,7 @@ workflow {
     // Help/usage
     if (params.help as boolean) {
         def usage = """
-        Usage: nextflow run nextflow_scripts/metagenomics_pipeline.nf --analysis_method <woltka|woltka_functional|metaphlan|humann> --fastq_dir <path> --outdir <path>
+        Usage: nextflow run nextflow_scripts/metagenomics_pipeline.nf --analysis_method <woltka|woltka_functional|metaphlan|humann|host_depletion> --fastq_dir <path> --outdir <path>
 
         Optional parameters:
           --databases_dir <path>   Path to reference databases
@@ -1097,13 +1173,14 @@ workflow {
           --analysis_method woltka_functional : Use Woltka for taxonomic + functional classification
           --analysis_method metaphlan         : Use MetaPhlan for taxonomic classification
           --analysis_method humann            : Use HUMAnN for functional profiling (includes MetaPhlAn)
+          --analysis_method host_depletion    : Host removal only (no quality trimming) for SRA deposition
         
         Example: nextflow run metagenomics_pipeline.nf --analysis_method woltka
         """
     }
 
     // Check if analysis method is valid
-    if (!["woltka", "woltka_functional", "metaphlan", "humann"].contains(params.analysis_method)) {
+    if (!["woltka", "woltka_functional", "metaphlan", "humann", "host_depletion"].contains(params.analysis_method)) {
         error """
         ERROR: Invalid analysis method specified: ${params.analysis_method}
         
@@ -1112,6 +1189,7 @@ workflow {
           --analysis_method woltka_functional : Use Woltka for taxonomic + functional classification
           --analysis_method metaphlan         : Use MetaPhlan for taxonomic classification 
           --analysis_method humann            : Use HUMAnN for functional profiling (includes MetaPhlAn)
+          --analysis_method host_depletion    : Host removal only (no quality trimming) for SRA deposition
         
         Example: nextflow run metagenomics_pipeline.nf --analysis_method woltka
         """
@@ -1123,6 +1201,10 @@ workflow {
     if (params.analysis_method == "humann" && params.humann.merge_metaphlan_profiles) {
         log.info "Will also merge MetaPhlAn profiles from HUMAnN analysis"
     }
+    if (params.analysis_method == "host_depletion") {
+        log.info "Mode: host removal only (no fastp) -- output suitable for SRA deposition"
+        log.info "Use a *-hostonly.sh filter script (e.g. grch38-t2ty-phix-hostonly.sh)"
+    }
     log.info "====================================================================="
 
     // Generate sample list
@@ -1133,18 +1215,35 @@ workflow {
         .splitCsv(header:false, sep:'\t')
         .map { row -> tuple(row[0], file(row[1], checkIfExists: false), file(row[2], checkIfExists: false)) }
 
-    // Run quality filtering and host removal for all samples
+    // host_depletion: run host-only filter and stop -- no downstream analysis
+    if (params.analysis_method == "host_depletion") {
+        depleted = HOST_DEPLETION_ONLY(samples_ch)
+        summary_trigger = depleted.map { it[0] }.collect()
+        GENERATE_PROCESSING_SUMMARY(summary_trigger, Channel.value(true))
+    } else {
+
+    // Run quality filtering (fastp + host removal) for all analysis methods
     filtered_reads = QUALITY_FILTERING_AND_HOST_REMOVAL(samples_ch)
-    
-    // Run functional profiling with HUMAnN if selected
+
+    // Branch into the selected analysis method
     if (params.analysis_method == "humann") {
         // Run HUMAnN directly (which will run MetaPhlAn internally)
         humann_results = HUMANN_FUNCTIONAL_PROFILING(filtered_reads)
         
-        // Extract files for merging from the humann_results channel
-        genefamily_files = humann_results.humann_results.map { it[3] }.collect()
-        reaction_files = humann_results.humann_results.map { it[4] }.collect()
-        pathabundance_files = humann_results.humann_results.map { it[5] }.collect()
+        // Extract files for merging from the humann_results channel.
+        // Tuple layout: (sample_id[0], log[1], mpa_profile[2], genefamilies[3], pathabundance[4])
+        genefamily_files    = humann_results.humann_results.map { it[3] }.collect()
+        pathabundance_files = humann_results.humann_results.map { it[4] }.collect()
+
+        // The middle file is version-dependent:
+        //   HUMAnN 4 → reactions_output  (*_3_reactions.tsv)    — CPM reaction abundances
+        //   HUMAnN 3 → pathcoverage_output (*_3_pathcoverage.tsv) — pathway coverage fractions
+        // Mixing both channels means whichever one is non-empty feeds into MERGE_HUMANN_RESULTS,
+        // and humann_merge.py already globs for *_reactions.tsv and *_pathcoverage.tsv separately,
+        // producing the correctly named merged output (merged_reactions.tsv or merged_pathcoverage.tsv).
+        middle_files = humann_results.reactions_output
+            .mix(humann_results.pathcoverage_output)
+            .collect()
         
         // Collect MetaPhlAn profiles for potential merging
         metaphlan_profiles = humann_results.profile_output.collect()
@@ -1155,7 +1254,7 @@ workflow {
         }
         
         // Merge HUMAnN outputs
-        humann_merged = MERGE_HUMANN_RESULTS(genefamily_files, reaction_files, pathabundance_files)
+        humann_merged = MERGE_HUMANN_RESULTS(genefamily_files, middle_files, pathabundance_files)
         
         // Generate processing summary after previous processes complete
         summary_trigger = humann_results.humann_results.map { it[0] }.collect()
@@ -1216,6 +1315,8 @@ workflow {
         summary_trigger = metaphlan_output.sample_output.map { it[0] }.collect()
         GENERATE_PROCESSING_SUMMARY(summary_trigger, final_profiles.analysis_completed)
     }
+
+    } // end else (non-host_depletion methods)
 }
 
 // Add workflow completion handler to display final messages
@@ -1242,6 +1343,11 @@ workflow.onComplete {
             log.info "MetaPhlAn taxonomic classification completed successfully!"
             log.info "Output files available at:"
             log.info "  - Merged profiles: ${params.output_dir}/metaphlan/"
+        } else if (params.analysis_method == "host_depletion") {
+            log.info "Host depletion completed successfully!"
+            log.info "SRA-ready host-depleted reads available at:"
+            log.info "  - ${params.output_dir}/host-depleted-fastq/"
+            log.info "  Files: {sample}_R1.hostdepleted.fastq.gz / {sample}_R2.hostdepleted.fastq.gz"
         }
         log.info "Processing summary: ${params.output_dir}/processing_summary.csv"
     } else {

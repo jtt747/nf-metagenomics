@@ -70,20 +70,6 @@ def main():
     if pathcoverage_files:
         command = f"humann_join_tables --input {args.input_dir} --output {os.path.join(args.output_dir, 'merged_pathcoverage.tsv')} --file_name pathcoverage"
         run_command(command)
-        
-        # Create a symlink to match the expected reactions file name if needed
-        if not reaction_files:
-            reactions_file = os.path.join(args.output_dir, 'merged_reactions.tsv')
-            pathcoverage_file = os.path.join(args.output_dir, 'merged_pathcoverage.tsv')
-            if not os.path.exists(reactions_file) and os.path.exists(pathcoverage_file):
-                try:
-                    os.symlink(pathcoverage_file, reactions_file)
-                except Exception:
-                    # Try copy instead
-                    try:
-                        shutil.copy(pathcoverage_file, reactions_file)
-                    except Exception as e:
-                        print(f"Error linking/copying pathcoverage file: {e}")
 
     print("Merge completed successfully")
     return 0
