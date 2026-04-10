@@ -76,7 +76,11 @@ command -v humann    >/dev/null 2>&1 || { echo "ERROR: humann not found!"; exit 
 # -----------------------------------------------------------------------
 # Validate common HUMAnN options
 # -----------------------------------------------------------------------
-HUMANN_COUNT_NORMALIZATION="${HUMANN_COUNT_NORMALIZATION:-Adjusted CPMs}"
+if [[ "${HUMANN_VERSION}" == 3* ]]; then
+    HUMANN_COUNT_NORMALIZATION="${HUMANN_COUNT_NORMALIZATION:-RPKs}"
+else
+    HUMANN_COUNT_NORMALIZATION="${HUMANN_COUNT_NORMALIZATION:-Adjusted CPMs}"
+fi
 HUMANN_MEMORY_USE="${HUMANN_MEMORY_USE:-maximum}"
 
 case "$HUMANN_MEMORY_USE" in

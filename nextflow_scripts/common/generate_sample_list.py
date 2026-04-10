@@ -1,4 +1,5 @@
 import os
+import re
 import sys
 
 # Get directory paths from command-line arguments
@@ -7,8 +8,9 @@ output_file = sys.argv[2]
 
 # Function to extract sample name from filename
 def get_sample_name(filename):
-    # Split at *R1 or *R2 to handle both types of filenames
-    return filename.split('_R')[0]
+    # Strip _R1.fastq.gz or _R2.fastq.gz suffix only at the end of the filename,
+    # avoiding false splits on sample names that contain '_R' (e.g. RECTAL)
+    return re.sub(r'_R[12]\.fastq\.gz$', '', filename)
 
 # Get list of files in the directory
 files = os.listdir(raw_files_dir)

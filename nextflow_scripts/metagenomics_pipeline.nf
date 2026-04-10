@@ -143,7 +143,7 @@ params.humann = [
     // "3" activates the 'humann3' conda env (HUMAnN 3.9    + MetaPhlAn 4.1.1)
     //
     // Behavioural differences at runtime:
-    //   HUMAnN 3: no --count-normalization (post-hoc humann_renorm_table used instead)
+    //   HUMAnN 3: no --count-normalization; default output is native RPKs (no post-hoc renorm)
     //             no --utility-database flag
     //             outputs *_pathcoverage.tsv instead of *_reactions.tsv
     //             MetaPhlAn profile extracted from temp dir
@@ -173,8 +173,8 @@ params.humann = [
     //
     // HUMAnN 3 — does not support --count-normalization; post-hoc renorm is applied instead:
     //   HUMAnN 3 always outputs RPKs natively. This parameter controls what happens next:
-    //   "Adjusted CPMs"  → humann_renorm_table --units cpm  (recommended; matches HUMAnN 4 default)
-    //   "RPKs"           → no renorm; files are left in native RPK units
+    //   "RPKs"           → no renorm; files are left in native RPK units           (default for HUMAnN 3)
+    //   "Adjusted CPMs"  → humann_renorm_table --units cpm  (matches HUMAnN 4 default)
     //   "Counts"         → no renorm; files are left in native RPK units
     //                      NOTE: HUMAnN 3 cannot produce true raw counts; "Counts" here is
     //                      equivalent to "RPKs" and is accepted only for parameter compatibility
@@ -488,7 +488,7 @@ process METAPHLAN_READ_MAPPING_AND_CLASSIFICATION {
     // Use HUMAnN's MetaPhlAn index when running HUMAnN, otherwise use regular MetaPhlAn index
     def metaphlan_index = params.analysis_method == "humann" ? params.humann.metaphlan_index : params.metaphlan.index
     // metaphlan_version controls which conda env and CLI flags are used inside the shell script
-    def metaphlan_version = params.metaphlan.metaphlan_version ?: "4.1"
+    def metaphlan_version = (params.metaphlan.metaphlan_version ?: "4.1").toString()
     
     """
     export DATABASES_DIR="${params.databases_dir}"
@@ -914,7 +914,7 @@ process HUMANN_FUNCTIONAL_PROFILING {
     
     script:
     def db_dir = params.metaphlan.database_dir ? params.metaphlan.database_dir : "${params.databases_dir}/metaphlan"
-    def humann_version = params.humann.humann_version ?: "4"
+    def humann_version = (params.humann.humann_version ?: "4").toString()
     """
     # Set essential environment variables for database paths
     export DATABASES_DIR="${params.databases_dir}"
@@ -929,7 +929,7 @@ process HUMANN_FUNCTIONAL_PROFILING {
     export HUMANN_PROTEIN_DB="${params.humann.protein_db}"
     export HUMANN_UTILITY_DB="${params.humann.utility_mapping_db}"
     export HUMANN_MEMORY_USE="${params.humann.memory_use ?: "maximum"}"
-    export HUMANN_COUNT_NORMALIZATION="${params.humann.count_normalization ?: "Adjusted CPMs"}"
+    export HUMANN_COUNT_NORMALIZATION="${humann_version.startsWith('3') ? (params.humann.count_normalization ?: 'RPKs') : (params.humann.count_normalization ?: 'Adjusted CPMs')}"
     export HUMANN_VERSION="${humann_version}"
     
     # Run the HUMAnN profiling script
