@@ -1,4 +1,4 @@
-name: humann-test
+name: humann
 channels:
   - conda-forge
   - bioconda

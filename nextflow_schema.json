@@ -5,17 +5,20 @@
   "input_schema": {
     "type": "object",
     "properties": {
+      "analysis_method": {
+        "type": "string",
+        "description": "Analysis workflow to run",
+        "enum": ["woltka", "woltka_functional", "metaphlan", "humann", "host_depletion"]
+      },
+      "fastq_dir": {"type": "string", "description": "Directory of Sample_R1.fastq.gz / Sample_R2.fastq.gz pairs"},
       "outdir": {"type": "string", "description": "Output directory", "default": "results"},
-      "fastq_dir": {"type": "string", "description": "Directory with FASTQ files"},
+      "filter_script": {"type": "string", "description": "Host filtering script path; host_depletion requires a *-hostonly.sh variant"},
       "databases_dir": {"type": "string", "description": "Reference databases root", "default": "/tscc/projects/ps-gilbertlab/databases"},
-      "analysis_method": {"type": "string", "description": "woltka | woltka_functional | metaphlan | humann", "enum": ["woltka", "woltka_functional", "metaphlan", "humann"]},
-      "filter_script": {"type": "string", "description": "Host filtering script path"},
-      "coverage_thresholds": {"type": "string", "description": "Comma-separated thresholds for Woltka", "default": "0,1,5,10,15,20"},
+      "coverage_thresholds": {"type": "string", "description": "Comma-separated coverage thresholds for Woltka", "default": "0,1,5,10,15,20"},
+      "cleanup_intermediate": {"type": "boolean", "description": "Remove intermediates progressively", "default": true},
       "TOTAL_CPUS": {"type": "integer", "description": "Total CPUs budget", "default": 256, "minimum": 1},
-      "CPUS_PER_TASK": {"type": "integer", "description": "CPUs per task", "default": 32, "minimum": 1},
-      "cleanup_intermediate": {"type": "boolean", "description": "Remove intermediates progressively", "default": true}
+      "CPUS_PER_TASK": {"type": "integer", "description": "CPUs per task", "default": 32, "minimum": 1}
     },
-    "required": ["fastq_dir", "analysis_method"]
+    "required": ["fastq_dir", "analysis_method", "filter_script"]
   }
 }
-

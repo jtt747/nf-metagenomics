@@ -1,48 +1,50 @@
 SHELL := /bin/bash
 
-.PHONY: test test-docker run-conda lint demo clean docs
+.PHONY: help test run-conda lint demo clean
 
+NEXTFLOW ?= $(shell command -v nextflow 2>/dev/null || echo /usr/local/bin/nextflow)
+PIPELINE := nextflow_scripts/metagenomics_pipeline.nf
 TIMESTAMP := $(shell date +%Y%m%d-%H%M%S)
 RUN_DIR ?= $(PWD)/runs/$(TIMESTAMP)
 FASTQ_DIR ?= $(PWD)/assets/test
 MODE ?= woltka
 
+help:
+	@echo "Local development targets:"
+	@echo "  make demo       Create three empty paired samples under assets/test"
+	@echo "  make test       Stub run: exercises the workflow without running any tools"
+	@echo "  make run-conda  Real conda run (MODE=$(MODE), FASTQ_DIR=$(FASTQ_DIR))"
+	@echo "  make lint       Lint YAML files"
+	@echo "  make clean      Remove work directories and results"
+	@echo ""
+	@echo "To run a real analysis on TSCC, copy a script from nextflow_scripts/submit/."
+	@echo "See docs/USAGE.md."
+
+demo:
+	mkdir -p assets/test
+	for s in A B C; do \
+	  printf '' | gzip > assets/test/sample$$s\_R1.fastq.gz; \
+	  printf '' | gzip > assets/test/sample$$s\_R2.fastq.gz; \
+	done
+	@echo "Test dataset with 3 paired samples written to assets/test"
+
 test:
 	mkdir -p $(RUN_DIR)/logs $(RUN_DIR)/results
-    (NXF_WORK=$(RUN_DIR)/work nextflow -log $(RUN_DIR)/logs/nextflow.log run nextflow_scripts/metagenomics_pipeline.nf -profile test,local -stub-run \
-        --analysis_method woltka --fastq_dir $(FASTQ_DIR) --outdir $(RUN_DIR)/results) || \
-    (NXF_WORK=$(RUN_DIR)/work /usr/local/bin/nextflow -log $(RUN_DIR)/logs/nextflow.log run nextflow_scripts/metagenomics_pipeline.nf -profile test,local -stub-run \
-        --analysis_method woltka --fastq_dir $(FASTQ_DIR) --outdir $(RUN_DIR)/results)
-
-test-docker:
-	mkdir -p $(RUN_DIR)/logs $(RUN_DIR)/results
-    (NXF_WORK=$(RUN_DIR)/work nextflow -log $(RUN_DIR)/logs/nextflow.log run nextflow_scripts/metagenomics_pipeline.nf -profile test,docker -stub-run \
-        --analysis_method woltka --fastq_dir $(FASTQ_DIR) --outdir $(RUN_DIR)/results) || \
-    (NXF_WORK=$(RUN_DIR)/work /usr/local/bin/nextflow -log $(RUN_DIR)/logs/nextflow.log run nextflow_scripts/metagenomics_pipeline.nf -profile test,docker -stub-run \
-        --analysis_method woltka --fastq_dir $(FASTQ_DIR) --outdir $(RUN_DIR)/results)
+	NXF_WORK=$(RUN_DIR)/work $(NEXTFLOW) -log $(RUN_DIR)/logs/nextflow.log run $(PIPELINE) \
+	    -c conf/local.config -stub-run \
+	    --analysis_method $(MODE) --fastq_dir $(FASTQ_DIR) --outdir $(RUN_DIR)/results \
+	    --filter_script $(PWD)/nextflow_scripts/common/grch38-t2ty-phix-filter.sh
 
 run-conda:
 	mkdir -p $(RUN_DIR)/logs $(RUN_DIR)/results
-    (NXF_WORK=$(RUN_DIR)/work nextflow -log $(RUN_DIR)/logs/nextflow.log run nextflow_scripts/metagenomics_pipeline.nf -profile conda \
-        --analysis_method $(MODE) --fastq_dir $(FASTQ_DIR) --outdir $(RUN_DIR)/results) || \
-    (NXF_WORK=$(RUN_DIR)/work /usr/local/bin/nextflow -log $(RUN_DIR)/logs/nextflow.log run nextflow_scripts/metagenomics_pipeline.nf -profile conda \
-        --analysis_method $(MODE) --fastq_dir $(FASTQ_DIR) --outdir $(RUN_DIR)/results)
+	NXF_WORK=$(RUN_DIR)/work $(NEXTFLOW) -log $(RUN_DIR)/logs/nextflow.log run $(PIPELINE) \
+	    -c conf/conda.config \
+	    --analysis_method $(MODE) --fastq_dir $(FASTQ_DIR) --outdir $(RUN_DIR)/results \
+	    --filter_script $(PWD)/nextflow_scripts/common/grch38-t2ty-phix-filter.sh
 
 lint:
 	python3 -m pip install --quiet yamllint || true
 	yamllint -s . || true
 
-demo:
-	mkdir -p assets/test
-	for s in A B C; do \
-	  gzip -c /dev/null > assets/test/sample$$s\_R1.fastq.gz; \
-	  gzip -c /dev/null > assets/test/sample$$s\_R2.fastq.gz; \
-	done
-	@echo "Test dataset with 3 paired samples written to assets/test"
-
 clean:
 	rm -rf .nextflow* work .test_results results pipeline_info runs
-
-docs:
-	echo "Generate docs via README.md and QUICK_START.md"
-

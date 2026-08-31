@@ -9,17 +9,13 @@
 //  on the TSCC Condo cluster.
 //
 //  QUICK START GUIDE FOR FIRST-TIME USERS:
-//  1. Modify the USER-SPECIFIC PARAMETERS section below with your information
-//  2. Specifically update:
-//     - fastq_dir: Path to your raw FASTQ files
-//     - output_dir: Where you want results saved
-//     - filter_script: Choose the appropriate host removal script
-//       (human: "grch38-t2ty-phix-filter.sh", mouse: "GRCm39-phix-filter.sh")
-//     - analysis_method: Choose between "woltka", "metaphlan", or "humann" for analysis method
-//  3. Run the pipeline with: nextflow run metagenomics_pipeline.nf or sbatch submit_pipeline.sh
-//  4. Results will be in your specified output directory
+//  1. Copy the script for your method from nextflow_scripts/submit/ into your
+//     project folder (submit_woltka.sh, submit_metaphlan.sh, submit_humann.sh, …)
+//  2. Replace PROJECT, YOUR_EMAIL, and YOUR_USERNAME in that script
+//  3. Run: sbatch submit_woltka.sh
+//  4. Results will be in your project's results/ directory
 //
-//  For questions or issues, please contact your system administrator.
+//  See docs/USAGE.md. For questions, contact your system administrator.
 // =====================================================================
 
 nextflow.enable.dsl=2
@@ -1153,20 +1149,34 @@ workflow {
     // Help/usage
     if (params.help as boolean) {
         def usage = """
+        Copy a script from nextflow_scripts/submit/ into your project folder,
+        replace PROJECT / YOUR_EMAIL / YOUR_USERNAME, then: sbatch submit_woltka.sh
+        See docs/USAGE.md. To invoke the pipeline directly:
+
         Usage: nextflow run nextflow_scripts/metagenomics_pipeline.nf --analysis_method <woltka|woltka_functional|metaphlan|humann|host_depletion> --fastq_dir <path> --outdir <path>
 
-        Optional parameters:
+        Required:
+          --analysis_method        woltka | woltka_functional | metaphlan | humann | host_depletion
+          --fastq_dir <path>       Directory of Sample_R1.fastq.gz / Sample_R2.fastq.gz pairs
+          --outdir <path>          Writable output directory (use scratch)
+          --filter_script <path>   Host filtering script from nextflow_scripts/common/
+                                   host_depletion requires a *-hostonly.sh variant
+
+        Optional:
           --databases_dir <path>   Path to reference databases
-          --filter_script <path>   Host filtering script
           --coverage_thresholds    Comma-separated coverage thresholds (woltka)
           --cleanup_intermediate   true|false (default: true)
           --CPUS_PER_TASK          CPUs per task (default: 32)
-          --TOTAL_CPUS             Total CPUs (default: 256)
+          --TOTAL_CPUS             Total CPU budget (default: 256)
+          --validate_params        Print all resolved parameters and exit
 
-        Profiles:
-          -profile local,conda     Run locally with conda
-          -profile docker          Run with Docker container
-          -profile test            Lightweight settings for CI (use with -stub-run)
+        Method-specific options (--woltka.*, --metaphlan.*, --humann.*) are listed in
+        docs/PARAMETERS.md.
+
+        Configuration (pass with -c, combine as needed):
+          -c conf/conda.config     Activate the named conda environments
+          -c conf/tscc.config      SLURM settings for TSCC
+          -c conf/local.config     Run on the local machine
         """
         log.info usage
         exit 0

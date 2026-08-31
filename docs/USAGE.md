@@ -1,115 +1,57 @@
-Usage
+# Usage
 
-Quick start (TSCC)
-```bash
-nextflow run /tscc/projects/ps-gilbertlab/nf-metagenomics/nextflow_scripts/metagenomics_pipeline.nf \
-  --analysis_method woltka \
-  --fastq_dir /tscc/lustre/ddn/scratch/YOUR_USERNAME/PROJECT/FASTQ \
-  --outdir /tscc/lustre/ddn/scratch/YOUR_USERNAME/PROJECT/results \
-  --filter_script /tscc/projects/ps-gilbertlab/nf-metagenomics/nextflow_scripts/common/grch38-t2ty-phix-filter.sh \
-  -c /tscc/projects/ps-gilbertlab/nf-metagenomics/conf/conda.config \
-  -c /tscc/projects/ps-gilbertlab/nf-metagenomics/conf/tscc.config -resume
+How to run the pipeline day to day. For the complete list of options see [Parameters](PARAMETERS.md); for errors see [Troubleshooting](TROUBLESHOOTING.md).
+
+## How a project is organized
+
+One folder per project in scratch, with the reads in a `FASTQ` subfolder:
+
+```
+/tscc/lustre/ddn/scratch/<your-username>/MyProject/
+├── FASTQ/                 # your paired reads (you create this)
+│   ├── sample01_R1.fastq.gz
+│   ├── sample01_R2.fastq.gz
+│   └── ...
+├── submit_woltka.sh       # copied from the pipeline, edited by you
+├── logs/                  # SLURM logs (created when you submit)
+├── work/                  # Nextflow scratch space (created automatically)
+└── results/               # your output (created automatically)
 ```
 
-Helpful commands
-```bash
-# Full flag list below; inline help also available
-nextflow run /tscc/projects/ps-gilbertlab/nf-metagenomics/nextflow_scripts/metagenomics_pipeline.nf --help
+Two rules matter:
 
-# Validate and print current params (no execution)
-nextflow run /tscc/projects/ps-gilbertlab/nf-metagenomics/nextflow_scripts/metagenomics_pipeline.nf --validate_params
+- **File naming.** Reads must end in `_R1.fastq.gz` and `_R2.fastq.gz`. Whatever comes before `_R1` becomes the sample name everywhere in your results. Files that do not match this pattern are silently skipped, so if a sample is missing from your output, check its filename first.
+- **Use scratch, not home.** Intermediate files get large, and home directories are capped at 100 GB. Note that TSCC scratch is cleared every 90 days, so copy anything you want to keep somewhere permanent.
+
+## Running a project
+
+```bash
+mkdir -p /tscc/lustre/ddn/scratch/$USER/MyProject/FASTQ
+cd /tscc/lustre/ddn/scratch/$USER/MyProject
+# put your reads in FASTQ/
+
+cp /tscc/projects/ps-gilbertlab/nf-metagenomics/nextflow_scripts/submit/submit_woltka.sh .
+mkdir -p logs
+# replace PROJECT, YOUR_EMAIL, and YOUR_USERNAME
+sbatch submit_woltka.sh
 ```
 
-Notes
-- Gilbert Lab install path for this repository: `/tscc/projects/ps-gilbertlab/nf-metagenomics`. External users should replace this with the absolute path to their own clone on their system/cluster.
-- Use absolute paths for the pipeline, configs, and `--filter_script` when running from a separate project directory.
-- Set `--filter_script` to match your host: `grch38-t2ty-phix-filter.sh` (human), `GRCm39-phix-filter.sh` (mouse), or `phix-filter.sh`.
-- Use `-c /tscc/projects/ps-gilbertlab/nf-metagenomics/conf/conda.config` to activate lab conda envs (`nf-woltka`, `mpa`, `humann`) and `-c /tscc/projects/ps-gilbertlab/nf-metagenomics/conf/tscc.config` for SLURM on TSCC.
-- Only parameters relevant to the chosen `--analysis_method` are applied.
-- Ensure `--outdir` points to a writable path (e.g., `/tscc/lustre/ddn/scratch/YOUR_USERNAME/PROJECT/results`).
+### Choosing a script
 
-For non-TSCC users
-```bash
-# Replace /path/to/your/clone with the absolute path to your repo clone
-nextflow run /path/to/your/clone/nextflow_scripts/metagenomics_pipeline.nf \
-  --analysis_method woltka \
-  --fastq_dir /path/to/your/project/FASTQ \
-  --outdir /path/to/your/project/results \
-  --filter_script /path/to/your/clone/nextflow_scripts/common/grch38-t2ty-phix-filter.sh \
-  -c /path/to/your/clone/conf/conda.config \
-  -c /path/to/your/cluster/config.conf -resume
-```
-Notes for non-TSCC
-- Ensure databases are accessible and update `--databases_dir` accordingly.
-- If your cluster uses SLURM/SGE/etc., provide your own profile or config via `-c`.
-- Conda environment names are `nf-woltka`, `mpa`, and `humann` by default; adjust if your envs differ.
+`nextflow_scripts/submit/` holds one script per method. Copy the one that matches your question — the command inside is already filled in.
 
-Parameters reference (complete)
+| Script | Method |
+|---|---|
+| `submit_woltka.sh` | Taxonomy against WoL2 |
+| `submit_woltka_functional.sh` | Taxonomy plus MetaCyc functional profiling |
+| `submit_metaphlan.sh` | Marker gene taxonomy |
+| `submit_humann.sh` | Gene families and pathways |
+| `submit_host_depletion.sh` | Host removal only, for SRA |
 
-Common
-| Flag | Type | Default | Allowed values | Used by | Description |
-|---|---|---|---|---|---|
-| --analysis_method | string | (required) | woltka, woltka_functional, metaphlan, humann | all | Select analysis workflow. |
-| --fastq_dir | path | "/path/to/FASTQ" | | all | Directory with paired FASTQs named Sample_R1.fastq.gz and Sample_R2.fastq.gz. |
-| --outdir | path | "${launchDir}/results" | | all | Output directory. Alias of `--output_dir`. |
-| --output_dir | path | mirrors `--outdir` | | all | Same as `--outdir`. |
-| --filter_script | path | nextflow_scripts/common/specify_filter_script.sh | | host_filter | Host filtering script (human/mouse/phiX). |
-| --databases_dir | path | "/tscc/projects/ps-gilbertlab/databases" | | all | Root databases directory. |
-| --coverage_thresholds | string | "0,1,5,10,15,20" | CSV of ints | woltka | BIOM coverage thresholds for Woltka. |
-| --cleanup_intermediate | bool | true | true,false | all | Remove intermediates to save disk space. |
-| --CPUS_PER_TASK | int | 32 | >0 | all | Threads allocated per task. |
-| --TOTAL_CPUS | int | 256 | >0 | all | Total CPU budget; sets concurrency. |
-| --help | bool | false | true,false | UX | Prints brief usage and exits. |
-| --validate_params | bool | false | true,false | UX | Prints resolved params and exits. |
+### What to edit
 
-Woltka (taxonomic)
-| Flag | Type | Default | Allowed values | Used by | Description |
-|---|---|---|---|---|---|
-| --woltka.database_dir | path | "${databases_dir}/dbwoltka_nextflow" | | woltka | Woltka database root. |
+Replace the placeholders: `PROJECT`, `YOUR_EMAIL@ucsd.edu`, `YOUR_USERNAME`, and the project folder in `--fastq_dir` / `--outdir`. The command is written out in full:
 
-Woltka + Functional (Method I, MetaCyc)
-| Flag | Type | Default | Allowed values | Used by | Description |
-|---|---|---|---|---|---|
-| --woltka.functional.enabled | bool | false | true,false | woltka_functional | Auto-enabled by method; usually no need to set. |
-| --woltka.functional.coords_file | path | "${databases_dir}/wol2_functional/.../proteins/coords.txt.xz" | | woltka_functional | Coordinates file for functional mapping. |
-| --woltka.functional.ranks | string or list | ["metacyc"] | e.g., "metacyc" | woltka_functional | Functional hierarchy to generate. |
-| --woltka.functional.database_base | path | "${databases_dir}/wol2_functional/.../function" | | woltka_functional | Functional DB base directory. |
-| --woltka.functional.stratification_enabled | bool | false | true,false | woltka_functional | Enable Method I stratification. |
-| --woltka.functional.stratification_rank | string | "free" | none, free, species, genus, family | woltka_functional | Taxonomic rank when stratification is enabled. |
-
-MetaPhlAn
-| Flag | Type | Default | Allowed values | Used by | Description |
-|---|---|---|---|---|---|
-| --metaphlan.database_dir | path | "${databases_dir}/dbmetaphlan_nextflow" | | metaphlan, humann | MetaPhlAn Bowtie2 DB root. |
-| --metaphlan.index | string | "latest" | e.g., mpa_vOct22_CHOCOPhlAnSGB_202403 | metaphlan | MetaPhlAn index name. |
-| --metaphlan.add_viruses | bool | false | true,false | metaphlan, humann | Include viral profiling. |
-| --metaphlan.unclassified_estimation | bool | true | true,false | metaphlan, humann | Estimate unclassified fraction. |
-| --metaphlan.use_gtdb_taxonomy | bool | false | true,false | metaphlan (merge) | Convert merged SGB profiles to GTDB taxonomy. |
-| --metaphlan.keep_alignments | bool | false | true,false | metaphlan, humann | Preserve MetaPhlAn bowtie2/SAM outputs (needed for StrainPhlAn). |
-
-HUMAnN
-| Flag | Type | Default | Allowed values | Used by | Description |
-|---|---|---|---|---|---|
-| --humann.nucleotide_db | path | "${databases_dir}/dbhumann4_nextflow/chocophlan" | | humann | ChocoPhlAn nucleotide DB. |
-| --humann.protein_db | path | "${databases_dir}/dbhumann4_nextflow/uniref" | | humann | UniRef protein DB. |
-| --humann.utility_mapping_db | path | "${databases_dir}/dbhumann4_nextflow/utility_mapping" | | humann | HUMAnN utility mapping DB. |
-| --humann.metaphlan_index | string | "mpa_vOct22_CHOCOPhlAnSGB_202403" | valid MetaPhlAn index | humann | MetaPhlAn 4 index used within HUMAnN and for merging. |
-| --humann.count_normalization | string | "Adjusted CPMs" | "Adjusted CPMs","Adjusted RPKs","RPKs","Counts" | humann | Output normalization mode. |
-| --humann.memory_use | string | "maximum" | minimum, maximum | humann | HUMAnN memory profile. |
-| --humann.merge_metaphlan_profiles | bool | true | true,false | humann | Merge MetaPhlAn profiles from HUMAnN. |
-
-Configuration semantics (important)
-- Overriding map params in a config replaces the whole map. If you define `params.humann` in a `-c` file, include all required keys; otherwise, omitted keys become null. Safer alternative: pass only the needed keys on the CLI:
-```bash
---humann.nucleotide_db /tscc/projects/ps-gilbertlab/databases/dbhumann4_nextflow/chocophlan \
---humann.protein_db /tscc/projects/ps-gilbertlab/databases/dbhumann4_nextflow/uniref \
---humann.utility_mapping_db /tscc/projects/ps-gilbertlab/databases/dbhumann4_nextflow/utility_mapping \
---humann.metaphlan_index mpa_vOct22_CHOCOPhlAnSGB_202403
-```
-
-Examples (by method)
-
-Woltka (taxonomic)
 ```bash
 nextflow run /tscc/projects/ps-gilbertlab/nf-metagenomics/nextflow_scripts/metagenomics_pipeline.nf \
   --analysis_method woltka \
@@ -123,53 +65,126 @@ nextflow run /tscc/projects/ps-gilbertlab/nf-metagenomics/nextflow_scripts/metag
   -c /tscc/projects/ps-gilbertlab/nf-metagenomics/conf/tscc.config -resume
 ```
 
-Woltka + Functional (stratified by species)
+Change a value in place if you need to. Two that come up:
+
+- **Non-human samples.** Swap `--filter_script` for the mouse or PhiX script named in the comment above the command.
+- **SRA upload.** `submit_host_depletion.sh` already uses a `*-hostonly.sh` filter (no fastp). If you change hosts there, stay on a `-hostonly.sh` script.
+
+### Watching a run
+
 ```bash
-nextflow run /tscc/projects/ps-gilbertlab/nf-metagenomics/nextflow_scripts/metagenomics_pipeline.nf \
-  --analysis_method woltka_functional \
-  --fastq_dir /tscc/lustre/ddn/scratch/YOUR_USERNAME/PROJECT/FASTQ \
-  --outdir /tscc/lustre/ddn/scratch/YOUR_USERNAME/PROJECT/results \
-  --filter_script /tscc/projects/ps-gilbertlab/nf-metagenomics/nextflow_scripts/common/grch38-t2ty-phix-filter.sh \
-  --databases_dir /tscc/projects/ps-gilbertlab/databases \
-  --woltka.functional.stratification_enabled true \
-  --woltka.functional.stratification_rank species \
-  --CPUS_PER_TASK 32 --TOTAL_CPUS 256 --cleanup_intermediate true \
-  -c /tscc/projects/ps-gilbertlab/nf-metagenomics/conf/conda.config \
-  -c /tscc/projects/ps-gilbertlab/nf-metagenomics/conf/tscc.config -resume
+squeue -u $USER                        # is it still going?
+tail -f logs/PROJECT_woltka_*.out      # what is it doing?
 ```
 
-MetaPhlAn (with viruses + GTDB)
+SLURM logs live in `logs/` and are named after the project and method, so runs of different methods in the same folder do not overwrite each other.
+
+Nextflow prints one line per step showing how many samples have finished. Depending on method and sample count, expect anywhere from under an hour to well over a day.
+
+### Restarting after a failure
+
+Fix whatever went wrong and submit again:
+
 ```bash
-nextflow run /tscc/projects/ps-gilbertlab/nf-metagenomics/nextflow_scripts/metagenomics_pipeline.nf \
-  --analysis_method metaphlan \
-  --fastq_dir /tscc/lustre/ddn/scratch/YOUR_USERNAME/PROJECT/FASTQ \
-  --outdir /tscc/lustre/ddn/scratch/YOUR_USERNAME/PROJECT/results \
-  --filter_script /tscc/projects/ps-gilbertlab/nf-metagenomics/nextflow_scripts/common/grch38-t2ty-phix-filter.sh \
-  --databases_dir /tscc/projects/ps-gilbertlab/databases \
-  --metaphlan.add_viruses true --metaphlan.use_gtdb_taxonomy true \
-  --CPUS_PER_TASK 32 --TOTAL_CPUS 256 --cleanup_intermediate true \
-  -c /tscc/projects/ps-gilbertlab/nf-metagenomics/conf/conda.config \
-  -c /tscc/projects/ps-gilbertlab/nf-metagenomics/conf/tscc.config -resume
+sbatch submit_woltka.sh
 ```
 
-HUMAnN (adjusted CPMs, merge MetaPhlAn profiles)
+Completed steps are reused rather than repeated, because every script ends with `-resume`. Keep the `work/` directory around for this to function; deleting it forces a full restart.
+
+## Guidance per method
+
+### `woltka` — taxonomy at the finest resolution
+
+Maps reads against complete genomes from the Web of Life 2 database, so it can distinguish closely related strains and reports how much of each genome was actually covered.
+
+Coverage thresholds are the option worth knowing about. The pipeline writes one BIOM table per threshold (`0,1,5,10,15,20` by default), where a threshold of 10 keeps only taxa with at least 10% genome coverage. Higher thresholds mean fewer false positives and fewer real low-abundance organisms. Having them all lets you decide after seeing the data. Shallowly sequenced samples may look empty at high thresholds, which is expected.
+
+### `woltka_functional` — taxonomy plus function
+
+Everything `woltka` produces, plus MetaCyc functional profiling across 18 hierarchy levels: genes, proteins, enzymatic reactions, pathways, compounds, regulation, GO terms, and EC numbers.
+
+Stratification is off by default and answers a different question when enabled: instead of "how much of pathway X is present", you get "how much of pathway X comes from each organism". The rank controls how finely contributors are named:
+
+| Rank | Meaning |
+|---|---|
+| `free` | Groups by lowest common ancestor. Handles genes shared between organisms sensibly — recommended |
+| `none` | Genome level, maximum resolution, largest tables |
+| `species` | Readable and detailed, a good middle ground |
+| `genus`, `family` | Progressively broader and smaller |
+
+Stratified tables are substantially larger and slower to produce, so leave it off unless you need attribution.
+
+### `metaphlan` — fast taxonomy
+
+Profiles against clade-specific marker genes rather than whole genomes. Much faster and lighter than Woltka, at the cost of not seeing organisms without markers. Abundances are relative, not read counts.
+
+Version 4.1 is the default and uses the `mpa` environment. Version 4.2 uses `mpa42` and is required if you want the newer vJan25 database; set both together, since the older MetaPhlAn cannot read the newer index. Two behavior differences to be aware of: `--add_viruses` no longer exists in 4.2 and is ignored there, and unclassified estimation is on by default in 4.2 but opt-in in 4.1.
+
+Turn on `keep_alignments` if you intend to run StrainPhlAn later — the intermediate alignments it needs are deleted otherwise, and regenerating them means rerunning everything.
+
+### `humann` — functional profiling
+
+Runs MetaPhlAn to see who is present, then aligns reads against the pangenomes of exactly those organisms to quantify gene families and pathways. This is the most computationally expensive method by a wide margin.
+
+Version 4 is the default. Version 3.9 is available via `humann_version`, but the MetaPhlAn index has to match the ChocoPhlAn database of your chosen version: HUMAnN 4 pairs with vOct22, HUMAnN 3.9 pairs with vJun23. The submission script comments spell out both. Neither version works with the vJan25 database, and HUMAnN cannot be combined with MetaPhlAn 4.2.
+
+Normalization defaults to Adjusted CPMs, which is depth- and length-corrected and therefore comparable across samples. Raw RPKs or counts are available if you plan to normalize yourself. Output naming is identical between versions, apart from HUMAnN 3 producing `pathcoverage` files where HUMAnN 4 produces `reactions`.
+
+### `host_depletion` — SRA-ready reads
+
+Removes host and PhiX reads and stops. No profiling, no merging.
+
+The reason this is a separate method rather than a flag: every other method runs fastp before host removal, but SRA expects reads that have not been quality processed. This method preserves original read lengths and base qualities, altering the data only by removing host sequence. `submit_host_depletion.sh` already points at a `*-hostonly.sh` filter; do not switch it to a `*-filter.sh` script.
+
+You get `host-depleted-fastq/` plus a `processing_summary.csv` showing how many reads each sample lost, which is a useful sanity check before uploading.
+
+## Running without the submission script
+
+The submission script is a convenience wrapper. The underlying command works anywhere:
+
 ```bash
-nextflow run /tscc/projects/ps-gilbertlab/nf-metagenomics/nextflow_scripts/metagenomics_pipeline.nf \
-  --analysis_method humann \
-  --fastq_dir /tscc/lustre/ddn/scratch/YOUR_USERNAME/PROJECT/FASTQ \
-  --outdir /tscc/lustre/ddn/scratch/YOUR_USERNAME/PROJECT/results \
-  --filter_script /tscc/projects/ps-gilbertlab/nf-metagenomics/nextflow_scripts/common/grch38-t2ty-phix-filter.sh \
-  --databases_dir /tscc/projects/ps-gilbertlab/databases \
-  --humann.count_normalization "Adjusted CPMs" --humann.memory_use maximum \
-  --humann.merge_metaphlan_profiles true \
-  --metaphlan.keep_alignments true \
-  --CPUS_PER_TASK 32 --TOTAL_CPUS 256 --cleanup_intermediate true \
-  -c /tscc/projects/ps-gilbertlab/nf-metagenomics/conf/conda.config \
-  -c /tscc/projects/ps-gilbertlab/nf-metagenomics/conf/tscc.config -resume
+nextflow run /path/to/nf-metagenomics/nextflow_scripts/metagenomics_pipeline.nf \
+  --analysis_method woltka \
+  --fastq_dir /path/to/project/FASTQ \
+  --outdir /path/to/project/results \
+  --filter_script /path/to/nf-metagenomics/nextflow_scripts/common/grch38-t2ty-phix-filter.sh \
+  --databases_dir /path/to/databases \
+  -c /path/to/nf-metagenomics/conf/conda.config \
+  -c /path/to/nf-metagenomics/conf/tscc.config \
+  -resume
 ```
 
-Troubleshooting
-- If you see an error resembling `ERROR ~ /abs`, it usually means `--outdir` points to a non-existent or non-writable location. Choose a writable scratch path like `/tscc/lustre/ddn/scratch/YOUR_USERNAME/PROJECT/results`.
-- When running from a separate project directory, ensure `--filter_script` uses the absolute path to the repository’s script under `/tscc/projects/ps-gilbertlab/nf-metagenomics/nextflow_scripts/common/`.
-- Use `--validate_params` to print every resolved parameter and catch typos before launch.
-- Set `--metaphlan.database_dir` if your MetaPhlAn Bowtie2 database is not under `${databases_dir}/dbmetaphlan_nextflow`. Use `--metaphlan.keep_alignments true` to retain the bowtie2/SAM outputs required by downstream tools such as StrainPhlAn.
+Use absolute paths throughout when launching from a different directory than the pipeline. Two quick checks before a long run:
+
+```bash
+nextflow run <pipeline.nf> --help              # available options
+nextflow run <pipeline.nf> --validate_params   # print resolved settings without running
+```
+
+### On a non-TSCC cluster
+
+Replace `conf/tscc.config` with a config describing your own scheduler, and keep `conf/conda.config` if your environments use the standard names (`nf-woltka`, `mpa`, `mpa42`, `humann`, `humann3`). A minimal SLURM config:
+
+```groovy
+process {
+    executor = 'slurm'
+    queue    = 'your-partition'
+    cpus     = 16
+    memory   = '64 GB'
+    time     = '24h'
+}
+```
+
+Then point `--databases_dir` at your database root. To run on a single machine instead of a cluster, use `-c conf/local.config` and lower `--CPUS_PER_TASK` and `--TOTAL_CPUS` to match the hardware.
+
+## Local development
+
+For testing pipeline logic without real data or databases:
+
+```bash
+make demo    # create three empty paired samples under assets/test
+make test    # stub run -- exercises the workflow without running any tools
+make clean   # remove work directories and results
+```
+
+Each run writes to `runs/<timestamp>/`. See [`CONTRIBUTING.md`](../CONTRIBUTING.md).

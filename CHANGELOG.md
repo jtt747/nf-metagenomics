@@ -60,3 +60,12 @@
 - Added "Notes" on absolute paths, host filter scripts, TSCC/conda configs, and `--outdir` permissions.
 - Added non-TSCC example command and notes.
 - Simplified the "Usage" section to point to `docs/USAGE.md` and clarified use of `-resume`.
+
+### 2026-08-23 Documentation restructure and submission scripts
+- Replaced the single `submit_pipeline.sh` with one ready-to-run script per method in `nextflow_scripts/submit/` (`submit_woltka.sh`, `submit_woltka_functional.sh`, `submit_metaphlan.sh`, `submit_humann.sh`, `submit_host_depletion.sh`). Each is a short sbatch file: `cd` to the project, then a fully written-out `nextflow run` with that method's flags visible — the same pattern as a QIIME2 tutorial command.
+- Split documentation so each fact lives in exactly one place: `README.md` is now a short landing page with a method selection table, and detail moved to `docs/INSTALL.md`, `docs/USAGE.md`, `docs/PARAMETERS.md`, `docs/OUTPUTS.md`, and `docs/TROUBLESHOOTING.md`.
+- Corrected documentation drift: `host_depletion`, `metaphlan.metaphlan_version`, `humann.humann_version`, the `*-hostonly.sh` filter scripts, and the `mpa42`/`humann3` environments were missing from the parameter reference.
+- Fixed `--help` output, which advertised `-profile local,conda|docker|test` even though the profiles block was removed from `nextflow.config`. It now documents the `-c` config files that actually exist.
+- Fixed `Makefile`: recipe lines were indented with spaces instead of tabs and referenced the same nonexistent profiles, so `make test` and `make run-conda` could not run. `make demo` now creates empty gzip files portably.
+- `envs/humann.yml` declares `name: humann` instead of `humann-test`, removing the manual rename step.
+- `nextflow_schema.json` includes `host_depletion` in the `analysis_method` enum and requires `filter_script`.
