@@ -24,18 +24,23 @@ echo 'export PATH=$PATH:~/bin' >> ~/.bashrc
 source ~/.bashrc
 ```
 
-Recent Nextflow releases need Java 17, but many clusters still ship Java 11. Pick whichever applies to you:
+Nextflow needs Java 11 or 17. **Do not use the system `java` on TSCC** — that is Java 8 (`/usr/bin/java`) and Nextflow will fail. Install Java 17 into its own conda environment so it is used only by Nextflow, then pin the Nextflow version:
 
 ```bash
-# Option A -- keep the system Java 11 and pin Nextflow to a compatible release
-echo 'export NXF_VER=24.10.5' >> ~/.bashrc
-
-# Option B -- install Java 17 for Nextflow's use only
 conda create -n nxf17 -y -c conda-forge openjdk=17
 echo 'export NXF_JAVA_HOME=$HOME/miniconda3/envs/nxf17' >> ~/.bashrc
+echo 'export NXF_VER=24.10.5' >> ~/.bashrc
+source ~/.bashrc
 ```
 
-Confirm with `nextflow -version`.
+`NXF_JAVA_HOME` is what Nextflow uses. `java -version` will still show Java 8; that is expected.
+
+```bash
+$NXF_JAVA_HOME/bin/java -version   # should say 17
+nextflow -version                  # should say 24.10.5
+```
+
+On a machine that already has Java 11 or 17 as the default, you can skip the `nxf17` environment and only set `NXF_VER`.
 
 ## Analysis environments
 

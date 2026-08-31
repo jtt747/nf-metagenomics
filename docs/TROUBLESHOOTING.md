@@ -29,7 +29,7 @@ for f in *_R1_001.fastq.gz; do ln -s "$f" "${f%_R1_001.fastq.gz}_R1.fastq.gz"; d
 The environment your method needs has not been created in your account. See [Installation](INSTALL.md#analysis-environments) for which environments each method requires.
 
 **Nextflow fails to start with a Java version error**
-Set either `NXF_VER=24.10.5` to pin Nextflow to a Java 11 compatible release, or `NXF_JAVA_HOME` to a Java 17 installation. Both approaches are in [Installation](INSTALL.md#nextflow).
+TSCC's system Java is 8 and Nextflow cannot use it. Create the `nxf17` conda environment and set `NXF_JAVA_HOME` as in [Installation](INSTALL.md#nextflow). Check with `$NXF_JAVA_HOME/bin/java -version` (should say 17) and `nextflow -version`.
 
 **`ERROR ~ /abs` or another path error at startup**
 `--outdir` points somewhere that does not exist or is not writable. Use a scratch path.

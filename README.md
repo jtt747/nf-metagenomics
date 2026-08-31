@@ -81,7 +81,7 @@ See [Output files](docs/OUTPUTS.md) for what each file contains.
 
 ## Requirements
 
-Nextflow 24.10+ with Java 11 or 17, conda, and the reference databases. On TSCC the databases already live at `/tscc/projects/ps-gilbertlab/databases` and the pipeline is installed at `/tscc/projects/ps-gilbertlab/nf-metagenomics`, so there is nothing to download.
+Nextflow 24.10+ with Java 17 (via the `nxf17` conda env on TSCC; system Java 8 will not work), conda, and the reference databases. On TSCC the databases already live at `/tscc/projects/ps-gilbertlab/databases` and the pipeline is installed at `/tscc/projects/ps-gilbertlab/nf-metagenomics`, so there is nothing to download.
 
 ## Citation
 
