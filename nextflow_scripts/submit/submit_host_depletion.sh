@@ -17,6 +17,7 @@
 # Change PROJECT, YOUR_EMAIL, YOUR_USERNAME, and PROJECT in the paths below.
 # This method needs a *-hostonly.sh filter (no fastp). Human default:
 #   mouse  GRCm39-phix-hostonly.sh
+#   cow    cow-taurus-indicus-hostonly.sh
 #   PhiX   phix-hostonly.sh
 
 mkdir -p logs
@@ -27,6 +28,7 @@ nextflow run /tscc/projects/ps-gilbertlab/nf-metagenomics/nextflow_scripts/metag
   --outdir /tscc/lustre/ddn/scratch/YOUR_USERNAME/PROJECT/results \
   --filter_script /tscc/projects/ps-gilbertlab/nf-metagenomics/nextflow_scripts/common/grch38-t2ty-phix-hostonly.sh \
   --databases_dir /tscc/projects/ps-gilbertlab/databases \
+  --max_concurrent_samples 4 \
   --CPUS_PER_TASK 32 --TOTAL_CPUS 256 \
   -c /tscc/projects/ps-gilbertlab/nf-metagenomics/conf/conda.config \
   -c /tscc/projects/ps-gilbertlab/nf-metagenomics/conf/tscc.config -resume

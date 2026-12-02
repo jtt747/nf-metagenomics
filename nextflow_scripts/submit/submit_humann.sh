@@ -17,11 +17,18 @@
 # Change PROJECT, YOUR_EMAIL, YOUR_USERNAME, and PROJECT in the paths below.
 # Host filter (human default):
 #   mouse  GRCm39-phix-filter.sh
+#   cow    cow-taurus-indicus-filter.sh
 #   PhiX   phix-filter.sh
 #
-# humann_version + metaphlan_index must match:
+# humann_version + metaphlan_index + ChocoPhlAn tree must match:
 #   "4"  with  mpa_vOct22_CHOCOPhlAnSGB_202403
-#   "3"  with  mpa_vJun23_CHOCOPhlAnSGB_202307   (HUMAnN 3.9)
+#        (nucleotide/protein DBs default to ${databases_dir}/dbhumann4_nextflow/)
+#   "3"  with  mpa_vJun23_CHOCOPhlAnSGB_202307 or mpa_vJun23_CHOCOPhlAnSGB_202403
+#        AND explicit HUMAnN 3.9 DB paths — version alone does not switch ChocoPhlAn:
+#          --humann.nucleotide_db /tscc/projects/ps-gilbertlab/databases/humann3.9/chocophlan
+#          --humann.protein_db /tscc/projects/ps-gilbertlab/databases/humann3.9/uniref
+#          --humann.utility_mapping_db /tscc/projects/ps-gilbertlab/databases/humann3.9/utility_mapping
+# --metaphlan.stat_q controls the MetaPhlAn step inside HUMAnN (robust-average quantile, default 0.2, range 0 to 1)
 
 mkdir -p logs
 
@@ -36,6 +43,8 @@ nextflow run /tscc/projects/ps-gilbertlab/nf-metagenomics/nextflow_scripts/metag
   --humann.count_normalization "Adjusted CPMs" \
   --humann.memory_use maximum \
   --humann.merge_metaphlan_profiles true \
+  --metaphlan.stat_q 0.2 \
+  --max_concurrent_samples 4 --keep_filtered_fastq false \
   --CPUS_PER_TASK 32 --TOTAL_CPUS 256 --cleanup_intermediate true \
   -c /tscc/projects/ps-gilbertlab/nf-metagenomics/conf/conda.config \
   -c /tscc/projects/ps-gilbertlab/nf-metagenomics/conf/tscc.config -resume

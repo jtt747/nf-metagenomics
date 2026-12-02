@@ -14,14 +14,14 @@ Everything is written under the `results/` folder in your project directory.
 results/
 ├── sample_list.tsv
 ├── processing_summary.csv
-├── <filter-name>-filtered-fastq/    # cleaned reads (all methods except host_depletion)
+├── <filter-name>-filtered-fastq/    # cleaned reads, when keep_filtered_fastq is true
 ├── host-depleted-fastq/             # host_depletion only
-├── woltka/ metaphlan/ humann/       # results for your chosen method
+├── woltka/ metaphlan/ humann/ strainphlan/   # results for your chosen method
 ├── reports/                         # per-step logs
 └── pipeline_info/                   # Nextflow report, timeline, trace, diagram
 ```
 
-The filtered-reads folder is named after the filter script you used, for example `grch38-t2ty-phix-filter-filtered-fastq`, so runs against different host genomes do not overwrite each other.
+The filtered-reads folder is named after the filter script you used, for example `grch38-t2ty-phix-filter-filtered-fastq`, so runs against different host genomes do not overwrite each other. With `--keep_filtered_fastq false`, each pair is removed after that sample finishes downstream analysis successfully; the HUMAnN submit script uses this storage-saving setting by default.
 
 ## By method
 
@@ -57,7 +57,7 @@ With stratification enabled, feature names carry their taxonomic contributor.
 | `metaphlan/combined-merged_profiles.txt` | Merged relative abundances across all samples — your main analysis input |
 | `metaphlan/<sample>_profile.txt` | Per-sample profile |
 | `metaphlan/*_gtdb*` | GTDB-named equivalents, when `use_gtdb_taxonomy` is enabled |
-| `metaphlan/<sample>.sam.bz2`, `<sample>.bowtie2.bz2` | Alignments, when `keep_alignments` is enabled. Required by StrainPhlAn |
+| `metaphlan/<sample>.sam.bz2`, `<sample>.bowtie2.bz2` | Alignments, when `keep_alignments` is enabled |
 
 Values are relative abundances that sum to 100% per sample, not read counts.
 
@@ -85,6 +85,56 @@ Per-sample files use the same numbered naming under both versions:
 | `humann/<sample>_4_pathabundance.tsv` | Pathway abundances |
 
 MetaPhlAn profiles are also copied to `metaphlan/` and merged there when `merge_metaphlan_profiles` is on, so you get taxonomy alongside function without a second run.
+
+### `strainphlan`
+
+Start with `strainphlan/strainphlan_summary.tsv`, one row per candidate SGB:
+
+| Column | Meaning |
+|---|---|
+| `clade`, `species` | SGB and its vJan26 species label |
+| `n_db_markers` | Markers for the SGB in the database |
+| `n_samples_reconstructable` | Samples `--print_clades_only` reports for it |
+| `n_reference_genomes` | Genomes given in `--strainphlan.reference_sheet` |
+| `profile_prevalence`, `profile_mean_relab` | Samples with the SGB in the MetaPhlAn profiles, and its mean relative abundance (%) |
+| `selected`, `reason` | Whether a tree was attempted, and why or why not |
+| `status` | `ok` (tree built), `failed` (see `message`), `not_selected` |
+| `n_samples_in_tree`, `n_references_in_tree`, `n_markers_used` | From StrainPhlAn's `<SGB>.info` |
+
+A clade that fails does not stop the run. The usual message is StrainPhlAn's *"Less than 4 samples remained after filtering"*.
+
+| File | Contents |
+|---|---|
+| `strainphlan/clades/<SGB>/RAxML_bestTree.<SGB>.StrainPhlAn4.tre` | The strain tree (Newick). Tips are sample names and reference names |
+| `strainphlan/clades/<SGB>/<SGB>.ngd.tsv` | Every pair of tips once: patristic distance divided by the tree's total branch length (nGD), as used by `strain_transmission.py`. Comparable within a tree, not across SGBs |
+| `strainphlan/clades/<SGB>/<SGB>.ngd_matrix.tsv` | The same distances as a square matrix |
+| `strainphlan/clades/<SGB>/<SGB>.StrainPhlAn4_concatenated.aln` | Concatenated marker alignment |
+| `strainphlan/clades/<SGB>/<SGB>.info`, `.polymorphic` | Filters and counts; per-sample polymorphic-site rates (a high rate suggests a mix of strains) |
+| `strainphlan/clades/<SGB>/<SGB>.mutation`, `<SGB>_mutation_rates/` | With `mutation_rates` (default): pairwise SNV rates over the concatenated alignment, and one table per marker |
+| `strainphlan/clades/<SGB>/treeshrink/`, `<SGB>.treeshrink.log` | With `treeshrink`: TreeShrink's outlier tips and pruned tree. The StrainPhlAn tree is left unchanged |
+| `strainphlan/clades/<SGB>/<SGB>.transmission_events.info` | With `transmission_metadata`: the threshold and the pairs called shared |
+| `strainphlan/clades/<SGB>/<SGB>.strainphlan.log`, `.status.tsv`, `.tips.tsv` | StrainPhlAn log, status line, tips and their type |
+| `strainphlan/sample_clade_matrix.tsv` | Samples × SGBs with a tree: 1 if the sample is in that tree |
+| `strainphlan/sample_summary.tsv` | Per sample: consensus markers reconstructed, number of trees it is in |
+| `strainphlan/print_clades_only.tsv`, `clade_selection.tsv` | Every reconstructable SGB with its samples; why each candidate was or was not selected |
+| `strainphlan/consensus_markers/<sample>.json.bz2` | sample2markers output. Rerun `strainphlan` on these directly for a one-off tree without mapping again |
+| `strainphlan/clade_markers/<SGB>.fna` | Marker sequences, only for SGBs with reference genomes |
+| `strainphlan/database_clades.tsv` | Every vJan26 SGB: species, marker count, lineage. Look SGB IDs up here |
+| `strainphlan/database_check.tsv` | Index, pickle MD5, MetaPhlAn conda package (4.2.6) and the version it reports (4.2.5) |
+| `metaphlan/combined-merged.txt`, `metaphlan/metaphlan/<sample>_profile.txt` | Ordinary MetaPhlAn 4.2.6 profiles on vJan26 |
+| `metaphlan/metaphlan/<sample>.sam.bz2`, `<sample>_bowtie2.bz2` | Each sample's reads mapped to the vJan26 markers (`keep_alignments`, default on). The SAM is the input to `sample2markers.py` |
+| `reports/STRAINPHLAN*/` | sample2markers and `--print_clades_only` logs |
+
+### `qc_host_filter`
+
+| File | Contents |
+|---|---|
+| `<filter-name>-filtered-fastq/<sample>_R1.trimmed.fastq.gz` | Quality-trimmed, host-removed reads |
+| `<filter-name>-filtered-fastq/<sample>_R2.trimmed.fastq.gz` | Mate pair |
+| `logs/<sample>.fastp.html`, `.fastp.json` | fastp QC report for the sample |
+| `logs/<sample>_*.flagstat.txt` | Alignment stats against each host reference |
+
+These files are always kept in this mode, whatever `keep_filtered_fastq` is set to. No profiling or merging is performed.
 
 ### `host_depletion`
 

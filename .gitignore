@@ -8,4 +8,4 @@ runs/
 __pycache__/
 .mypy_cache/
 .pytest_cache/
-
+.test_strainphlan/

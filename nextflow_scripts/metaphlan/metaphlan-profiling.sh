@@ -4,8 +4,10 @@ set -euo pipefail
 # This script runs MetaPhlan on paired-end filtered reads to generate taxonomic profiles
 # It concatenates the reads and runs MetaPhlan
 #
-# Supports MetaPhlAn 4.1.x (mpa conda env) and 4.2.x (mpa42 conda env).
+# Supports MetaPhlAn 4.1.x (mpa conda env), 4.2.x (mpa42 conda env) and 4.2.6
+# (mpa426 conda env, vJan26 database; also used by --analysis_method strainphlan).
 # Version is controlled by the METAPHLAN_VERSION environment variable (default: "4.1").
+# METAPHLAN_STAT_Q maps to --stat_q (default 0.2) on both 4.1 and 4.2.
 #
 # Breaking changes in 4.2 handled here:
 #   --bowtie2db  -> --db_dir
@@ -26,7 +28,9 @@ METAPHLAN_VERSION="${METAPHLAN_VERSION:-4.1}"
 
 eval "$(conda shell.bash hook)" 2>/dev/null || source ~/.bashrc
 
-if [[ "${METAPHLAN_VERSION}" == 4.2* ]]; then
+if [[ "${METAPHLAN_VERSION}" == "4.2.6" ]]; then
+    conda activate mpa426
+elif [[ "${METAPHLAN_VERSION}" == 4.2* ]]; then
     conda activate mpa42
 else
     conda activate mpa
@@ -115,6 +119,17 @@ else
     fi
 fi
 
+# --stat_q (METAPHLAN_STAT_Q) is passed on both 4.1 and 4.2.
+METAPHLAN_STAT_Q="${METAPHLAN_STAT_Q:-0.2}"
+if ! [[ "${METAPHLAN_STAT_Q}" =~ ^[0-9]*\.?[0-9]+$ ]]; then
+    echo "ERROR: METAPHLAN_STAT_Q must be a plain non-negative decimal (for example 0, 1, 0.2, .2). Got: '${METAPHLAN_STAT_Q}'" >&2
+    exit 2
+fi
+if ! awk -v q="${METAPHLAN_STAT_Q}" 'BEGIN { exit ((q + 0) >= 0 && (q + 0) <= 1) ? 0 : 1 }'; then
+    echo "ERROR: METAPHLAN_STAT_Q must be between 0 and 1 inclusive. Got: '${METAPHLAN_STAT_Q}'" >&2
+    exit 2
+fi
+
 # -----------------------------------------------------------------------
 # Count reads for --nreads (used by unclassified estimation)
 # -----------------------------------------------------------------------
@@ -141,6 +156,7 @@ metaphlan "${COMBINED_FASTQ}" \
     --index ${METAPHLAN_INDEX} \
     ${ADD_VIRUSES_ARG} \
     ${UNCLASSIFIED_ARG} \
+    --stat_q "${METAPHLAN_STAT_Q}" \
     --nreads ${TOTAL_READS} \
     -o "${output_dir}/metaphlan/${sample_id}_profile.txt" \
     2>&1 | tee "${output_dir}/metaphlan/${sample_id}_metaphlan.log"

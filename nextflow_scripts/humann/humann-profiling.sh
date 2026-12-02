@@ -67,6 +67,18 @@ if [ "${KEEP_ALIGNMENTS}" = "true" ]; then
     METAPHLAN_OPTIONS="${METAPHLAN_OPTIONS} --bowtie2out ${BOWTIE2_OUT} -s ${SAM_OUT}"
 fi
 
+# --stat_q (METAPHLAN_STAT_Q) is passed to MetaPhlAn through both HUMAnN versions.
+METAPHLAN_STAT_Q="${METAPHLAN_STAT_Q:-0.2}"
+if ! [[ "${METAPHLAN_STAT_Q}" =~ ^[0-9]*\.?[0-9]+$ ]]; then
+    echo "ERROR: METAPHLAN_STAT_Q must be a plain non-negative decimal (for example 0, 1, 0.2, .2). Got: '${METAPHLAN_STAT_Q}'" >&2
+    exit 2
+fi
+if ! awk -v q="${METAPHLAN_STAT_Q}" 'BEGIN { exit ((q + 0) >= 0 && (q + 0) <= 1) ? 0 : 1 }'; then
+    echo "ERROR: METAPHLAN_STAT_Q must be between 0 and 1 inclusive. Got: '${METAPHLAN_STAT_Q}'" >&2
+    exit 2
+fi
+METAPHLAN_OPTIONS="${METAPHLAN_OPTIONS} --stat_q ${METAPHLAN_STAT_Q}"
+
 # -----------------------------------------------------------------------
 # Validate tools
 # -----------------------------------------------------------------------

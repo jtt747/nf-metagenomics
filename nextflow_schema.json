@@ -1,21 +1,23 @@
 {
   "$schema": "https://raw.githubusercontent.com/nf-core/tools/master/nf_core/schema/schema.json",
   "name": "metagenomics_pipeline",
-  "description": "Nextflow metagenomics pipeline (Woltka, MetaPhlAn, HUMAnN)",
+  "description": "Nextflow metagenomics pipeline (Woltka, MetaPhlAn, HUMAnN, StrainPhlAn)",
   "input_schema": {
     "type": "object",
     "properties": {
       "analysis_method": {
         "type": "string",
         "description": "Analysis workflow to run",
-        "enum": ["woltka", "woltka_functional", "metaphlan", "humann", "host_depletion"]
+        "enum": ["woltka", "woltka_functional", "metaphlan", "humann", "strainphlan", "qc_host_filter", "host_depletion"]
       },
       "fastq_dir": {"type": "string", "description": "Directory of Sample_R1.fastq.gz / Sample_R2.fastq.gz pairs"},
       "outdir": {"type": "string", "description": "Output directory", "default": "results"},
-      "filter_script": {"type": "string", "description": "Host filtering script path; host_depletion requires a *-hostonly.sh variant"},
+      "filter_script": {"type": "string", "description": "Host filtering script path; qc_host_filter requires a *-filter.sh variant, host_depletion requires a *-hostonly.sh variant"},
       "databases_dir": {"type": "string", "description": "Reference databases root", "default": "/tscc/projects/ps-gilbertlab/databases"},
       "coverage_thresholds": {"type": "string", "description": "Comma-separated coverage thresholds for Woltka", "default": "0,1,5,10,15,20"},
       "cleanup_intermediate": {"type": "boolean", "description": "Remove intermediates progressively", "default": true},
+      "max_concurrent_samples": {"type": "integer", "description": "Maximum per-sample tasks allowed to run concurrently in each process stage", "default": 4, "minimum": 1},
+      "keep_filtered_fastq": {"type": "boolean", "description": "Keep quality- and host-filtered FASTQs after downstream analysis completes", "default": true},
       "TOTAL_CPUS": {"type": "integer", "description": "Total CPUs budget", "default": 256, "minimum": 1},
       "CPUS_PER_TASK": {"type": "integer", "description": "CPUs per task", "default": 32, "minimum": 1}
     },

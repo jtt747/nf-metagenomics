@@ -22,6 +22,8 @@ Pick one based on the question you are asking. Copy that method's script — it 
 | Which organisms are present, as fast as possible | `submit_metaphlan.sh` | Uses marker genes only, so it is much quicker and lighter on memory |
 | Which organisms are present *and* what they are capable of | `submit_woltka_functional.sh` | Woltka taxonomy plus MetaCyc functional profiling, optionally split by which taxa contribute each function |
 | What the community is actually doing, gene by gene | `submit_humann.sh` | Gene family and pathway abundances. Slowest option, and includes MetaPhlAn taxonomy for free |
+| Which strains of a species each sample carries, and which samples share them | `submit_strainphlan.sh` | MetaPhlAn 4.2.6 on the vJan26 database, then StrainPhlAn: one strain tree per species-level genome bin (SGB), with pairwise strain distances. Includes MetaPhlAn taxonomy |
+| Nothing yet — I just need clean, host-free reads for another tool | `submit_qc_host_filter.sh` | Runs the same fastp trimming and host removal as the profiling methods, then stops. The filtered FASTQs are always kept |
 | Nothing yet — I just need reads I can upload to SRA | `submit_host_depletion.sh` | Strips host reads *without* quality trimming, which is what SRA expects. Fastest option |
 
 ## Quick start on TSCC
@@ -45,7 +47,7 @@ cp /tscc/projects/ps-gilbertlab/nf-metagenomics/nextflow_scripts/submit/submit_w
 mkdir -p logs
 ```
 
-**3. Open it and replace the placeholders:** `PROJECT`, `YOUR_EMAIL@ucsd.edu`, `YOUR_USERNAME`, and the `PROJECT` folder in `--fastq_dir` / `--outdir`. Change `--filter_script` if the samples are mouse or PhiX — the alternatives are listed in the comment above the command.
+**3. Open it and replace the placeholders:** `PROJECT`, `YOUR_EMAIL@ucsd.edu`, `YOUR_USERNAME`, and the `PROJECT` folder in `--fastq_dir` / `--outdir`. Change `--filter_script` if the samples are mouse, cow, or PhiX — the alternatives are listed in the comment above the command.
 
 **4. Submit it.**
 
@@ -64,7 +66,7 @@ Everything lands in `results/` inside your project folder:
 ```
 results/
 ├── processing_summary.csv     # reads in, reads out, per sample -- start here
-├── woltka/ metaphlan/ humann/ # merged tables for your chosen method
+├── woltka/ metaphlan/ humann/ strainphlan/   # results for your chosen method
 ├── reports/                   # per-step logs
 └── pipeline_info/             # runtime report, timeline, and workflow diagram
 ```
@@ -73,7 +75,8 @@ See [Output files](docs/OUTPUTS.md) for what each file contains.
 
 ## Documentation
 
-- **[Installation](docs/INSTALL.md)** — Nextflow, conda, and the analysis environments
+- **[Interactive tutorial](docs/tutorial.html)** — guided walkthrough with a command builder for TSCC and elsewhere
+- **[Installation](docs/INSTALL.md)** — conda, Java 17, Nextflow, and the analysis environments
 - **[Usage](docs/USAGE.md)** — the submission scripts in detail, per-method guidance, and running outside TSCC
 - **[Parameters](docs/PARAMETERS.md)** — complete reference for every option
 - **[Output files](docs/OUTPUTS.md)** — what the pipeline produces

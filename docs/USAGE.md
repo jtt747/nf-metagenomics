@@ -46,6 +46,8 @@ sbatch submit_woltka.sh
 | `submit_woltka_functional.sh` | Taxonomy plus MetaCyc functional profiling |
 | `submit_metaphlan.sh` | Marker gene taxonomy |
 | `submit_humann.sh` | Gene families and pathways |
+| `submit_strainphlan.sh` | Strain-level phylogenies with StrainPhlAn (MetaPhlAn 4.2.6, vJan26) |
+| `submit_qc_host_filter.sh` | Quality trimming and host removal only, for use in other tools |
 | `submit_host_depletion.sh` | Host removal only, for SRA |
 
 ### What to edit
@@ -60,6 +62,7 @@ nextflow run /tscc/projects/ps-gilbertlab/nf-metagenomics/nextflow_scripts/metag
   --filter_script /tscc/projects/ps-gilbertlab/nf-metagenomics/nextflow_scripts/common/grch38-t2ty-phix-filter.sh \
   --databases_dir /tscc/projects/ps-gilbertlab/databases \
   --coverage_thresholds "0,1,5,10,15,20" \
+  --max_concurrent_samples 4 --keep_filtered_fastq true \
   --CPUS_PER_TASK 32 --TOTAL_CPUS 256 --cleanup_intermediate true \
   -c /tscc/projects/ps-gilbertlab/nf-metagenomics/conf/conda.config \
   -c /tscc/projects/ps-gilbertlab/nf-metagenomics/conf/tscc.config -resume
@@ -67,8 +70,16 @@ nextflow run /tscc/projects/ps-gilbertlab/nf-metagenomics/nextflow_scripts/metag
 
 Change a value in place if you need to. Two that come up:
 
-- **Non-human samples.** Swap `--filter_script` for the mouse or PhiX script named in the comment above the command.
+- **Non-human samples.** Swap `--filter_script` for the mouse, cow, or PhiX script named in the comment above the command.
 - **SRA upload.** `submit_host_depletion.sh` already uses a `*-hostonly.sh` filter (no fastp). If you change hosts there, stay on a `-hostonly.sh` script.
+
+### Controlling disk usage
+
+`--max_concurrent_samples 4` limits each per-sample pipeline stage to four simultaneous tasks. Lower it if active HUMAnN tasks are filling scratch; raising it trades more disk and memory for throughput.
+
+Filtered FASTQs are retained by default. The HUMAnN submit script instead uses `--keep_filtered_fastq false`, which removes each sample's published filtered pair after HUMAnN finishes successfully. If HUMAnN fails, that pair remains available for troubleshooting and resume.
+
+These settings do not remove Nextflow's cached files under `work/`, because those files support `-resume`. After the entire run succeeds and you no longer need to resume it, run `nextflow clean -f` from the project directory to reclaim the cache.
 
 ### Watching a run
 
@@ -118,17 +129,70 @@ Stratified tables are substantially larger and slower to produce, so leave it of
 
 Profiles against clade-specific marker genes rather than whole genomes. Much faster and lighter than Woltka, at the cost of not seeing organisms without markers. Abundances are relative, not read counts.
 
-Version 4.1 is the default and uses the `mpa` environment. Version 4.2 uses `mpa42` and is required if you want the newer vJan25 database; set both together, since the older MetaPhlAn cannot read the newer index. Two behavior differences to be aware of: `--add_viruses` no longer exists in 4.2 and is ignored there, and unclassified estimation is on by default in 4.2 but opt-in in 4.1.
+Version 4.1 is the default and uses the `mpa` environment. On TSCC the 4.1 marker index is `mpa_vJun23_CHOCOPhlAnSGB_202403` if you do not pass `--metaphlan.index` (or you can set that name explicitly, or `latest`). Version 4.2 uses `mpa42` and is required if you want the newer vJan25 database; set both together, since the older MetaPhlAn cannot read the newer index. On TSCC the vJan25 index is in a separate directory, so also pass `--metaphlan.database_dir /tscc/projects/ps-gilbertlab/databases/metaphlan_4.2.4`. Two behavior differences to be aware of: `--add_viruses` no longer exists in 4.2 and is ignored there, and unclassified estimation is on by default in 4.2 but opt-in in 4.1.
 
-Turn on `keep_alignments` if you intend to run StrainPhlAn later — the intermediate alignments it needs are deleted otherwise, and regenerating them means rerunning everything.
+You can set `--metaphlan.stat_q` (default 0.2) to change the robust-average quantile. The same flag is passed through when `analysis_method` is `humann`.
+
+For strain-level analysis, use the `strainphlan` method instead of keeping alignments from a `metaphlan` run. It runs MetaPhlAn and StrainPhlAn together, on the one database. `keep_alignments` still publishes the SAM and bowtie2 files if you want them.
+
+Version 4.2.6 (`--metaphlan.metaphlan_version "4.2.6"`, `mpa426` environment) profiles against the vJan26 database. Pass `--metaphlan.index mpa_vJan26_CHOCOPhlAnSGB_202605 --metaphlan.database_dir /tscc/projects/ps-gilbertlab/databases/metaphlan_4.2.6`. It has the same CLI behaviour as 4.2.
 
 ### `humann` — functional profiling
 
 Runs MetaPhlAn to see who is present, then aligns reads against the pangenomes of exactly those organisms to quantify gene families and pathways. This is the most computationally expensive method by a wide margin.
 
-Version 4 is the default. Version 3.9 is available via `humann_version`, but the MetaPhlAn index has to match the ChocoPhlAn database of your chosen version: HUMAnN 4 pairs with vOct22, HUMAnN 3.9 pairs with vJun23. The submission script comments spell out both. Neither version works with the vJan25 database, and HUMAnN cannot be combined with MetaPhlAn 4.2.
+Version 4 is the default. Version 3.9 is available via `humann_version`, which only switches the conda environment (`humann` vs `humann3`) and a few CLI flags. ChocoPhlAn still comes from `--humann.nucleotide_db`, which defaults to `${databases_dir}/dbhumann4_nextflow/chocophlan` for **both** versions. For HUMAnN 3.9 you must also point at the 3.9 trees:
+
+```bash
+--humann.humann_version "3" \
+--humann.metaphlan_index mpa_vJun23_CHOCOPhlAnSGB_202403 \
+--humann.nucleotide_db /tscc/projects/ps-gilbertlab/databases/humann3.9/chocophlan \
+--humann.protein_db /tscc/projects/ps-gilbertlab/databases/humann3.9/uniref \
+--humann.utility_mapping_db /tscc/projects/ps-gilbertlab/databases/humann3.9/utility_mapping
+```
+
+`--humann.metaphlan_index` is the MetaPhlAn marker-gene index used *inside* HUMAnN, not the pangenome. Pair it with the matching ChocoPhlAn tree: HUMAnN 4 with `mpa_vOct22_CHOCOPhlAnSGB_202403` and `dbhumann4_nextflow/chocophlan`; HUMAnN 3.9 with a vJun23 index (`mpa_vJun23_CHOCOPhlAnSGB_202307` or `mpa_vJun23_CHOCOPhlAnSGB_202403`) and `humann3.9/chocophlan`. Neither version works with the vJan25 database, and HUMAnN cannot be combined with MetaPhlAn 4.2.
+
+The MetaPhlAn step inside HUMAnN honors `--metaphlan.stat_q` (default 0.2).
 
 Normalization defaults to Adjusted CPMs, which is depth- and length-corrected and therefore comparable across samples. Raw RPKs or counts are available if you plan to normalize yourself. Output naming is identical between versions, apart from HUMAnN 3 producing `pathcoverage` files where HUMAnN 4 produces `reactions`.
+
+### `strainphlan` — strain-level phylogenies
+
+Answers "which strain of this species does each sample carry, and which samples share one". It runs the same fastp and host removal as the other methods, then:
+
+1. **Pre-flight check** (while reads are filtered). The vJan26 database is installed, the `mpa426` env holds MetaPhlAn 4.2.6, the SGBs you asked for exist, and your reference genomes are readable. A problem here stops the run before any mapping.
+2. **MetaPhlAn 4.2.6** profiles each sample against `mpa_vJan26_CHOCOPhlAnSGB_202605` and keeps its read-to-marker alignments (SAM files), which are published under `metaphlan/metaphlan/` so the marker step can be redone without re-mapping. You get ordinary MetaPhlAn profiles there as well.
+3. **sample2markers** builds a consensus sequence for every marker each sample covers well enough.
+4. **StrainPhlAn** lists every SGB it can reconstruct in at least 4 samples (`print_clades_only.tsv`). It builds one tree per selected SGB, and the pipeline adds pairwise normalised phylogenetic distances.
+
+**Tree settings.** The defaults are the published StrainPhlAn 4 strain-sharing configuration, `--sample_with_n_markers 10 --phylophlan_mode accurate --mutation_rates`, used by Valles-Colomer et al. 2023 (*Nature*, StrainPhlAn 4.0) and Lu et al. 2026 (*Nat Commun*, StrainPhlAn 4.1.4, same filtering code as 4.2.6). `accurate` keeps alignment columns that most of a tree's samples do not cover, which `fast` drops; nothing else differs between the two modes in StrainPhlAn 4.2.6. `mutation_rates` adds pairwise SNV rates for every marker. Those studies built trees only for SGBs in at least 20 samples and 10% of a dataset (Valles-Colomer) or 50 samples (the 2024 Honduras village study); `auto` keeps every SGB in at least 4, so filter `strainphlan_summary.tsv` on `n_samples_in_tree` if you want to match them. For StrainPhlAn's own defaults: `--strainphlan.phylophlan_mode fast --strainphlan.sample_with_n_markers 20 --strainphlan.mutation_rates false`.
+
+**Which SGBs.** `--strainphlan.clades auto` (default) builds a tree for every SGB StrainPhlAn can reconstruct. In gut data that can be hundreds, each its own SLURM job; cap it with `--strainphlan.max_clades N` to keep the N found in the most samples. Or name them: `--strainphlan.clades t__SGB4933,t__SGB1877`, or `--strainphlan.clade_list clades.txt` with one per line. Use SGB IDs (the `t__` level of the profile, or `strainphlan/database_clades.tsv`), not species names. StrainPhlAn 4.2.6 cannot resolve species names to SGBs for vJan26 non-interactively, and the pipeline refuses them. A useful pattern: run `auto` once, read `strainphlan/strainphlan_summary.tsv`, then resubmit with `-resume` and a clade list. Mapping and marker reconstruction are reused; only selection and trees rerun.
+
+**Your own genomes in the trees.** `--strainphlan.reference_sheet` takes a tab-separated file with a header. Use it for isolates, or MAGs from your own assembly workflow:
+
+```
+clade	genome	name
+t__SGB4933	/tscc/.../mags/bin_0012.fa.gz	MAG_0012
+t__SGB4933	/tscc/.../isolates/GCF_000012345.fna
+```
+
+`genome` is FASTA (`.fa`, `.fna`, `.fasta`, `.ffn`), plain, `.gz` or `.bz2`. `name` labels the tree tip; it defaults to the file name and must not equal a sample name. You assign each genome to its SGB. StrainPhlAn then finds that SGB's markers in it (BLASTn, ≥ 90% identity) and drops a genome with too few, so check `n_references_in_tree` in the summary. References also count towards the 4-genome minimum, so a listed SGB found in only 2–3 samples is still attempted when it has references. Marker sequences for these SGBs are extracted from the Bowtie2 index once per run.
+
+**Strain sharing.** Every tree comes with `<SGB>.ngd.tsv`: pairwise patristic distance divided by the tree's total branch length. `--strainphlan.transmission_metadata` also runs StrainPhlAn's `strain_transmission.py`. It takes a TSV with a header and the columns `sampleID, subjectID, relation, timepoint`, in that order. `relation` groups subjects who may share strains, such as a household or a mother–infant pair. The cutoff is the `--strainphlan.transmission_threshold` percentile (default 0.03) of distances between subjects in different groups. Pairs from different subjects in the same group at or below it are reported. With one unrelated person per sample there are no groups to call within, so use the distance tables directly.
+
+**Version note.** MetaPhlAn 4.2.6 prints `4.2.5` from `metaphlan --version`, because upstream did not bump the string. The pre-flight check reads the conda package version instead and records both in `strainphlan/database_check.tsv`.
+
+**Resources.** MetaPhlAn runs under the `metaphlan` label (80 GB on TSCC; the vJan26 index is about 39 GB). The StrainPhlAn steps load the database pickle: 32–48 GB to start with, retried once with double memory if killed. Check `peak_rss` in `pipeline_info/trace.txt` after the first run.
+
+### `qc_host_filter` — cleaned reads for other tools
+
+Runs fastp quality trimming, then host and PhiX removal, and stops. No profiling, no merging. Use it when the filtered reads are the deliverable, for example as input to assembly, binning, or a profiler this pipeline does not include.
+
+The reads are identical to those the profiling methods produce, so you can later run a profiling method on the same project with `-resume` and the filtering step is reused rather than repeated. It needs a `*-filter.sh` script; the pipeline stops with an error if given a `*-hostonly.sh` script. Filtered FASTQs are always kept in this mode, and `--keep_filtered_fastq false` is ignored with a warning.
+
+You get `<filter-name>-filtered-fastq/` plus a `processing_summary.csv` showing how many reads each sample retained.
 
 ### `host_depletion` — SRA-ready reads
 
@@ -163,7 +227,7 @@ nextflow run <pipeline.nf> --validate_params   # print resolved settings without
 
 ### On a non-TSCC cluster
 
-Replace `conf/tscc.config` with a config describing your own scheduler, and keep `conf/conda.config` if your environments use the standard names (`nf-woltka`, `mpa`, `mpa42`, `humann`, `humann3`). A minimal SLURM config:
+Replace `conf/tscc.config` with a config describing your own scheduler, and keep `conf/conda.config` if your environments use the standard names (`nf-woltka`, `mpa`, `mpa42`, `mpa426`, `humann`, `humann3`). A minimal SLURM config:
 
 ```groovy
 process {
@@ -183,7 +247,9 @@ For testing pipeline logic without real data or databases:
 
 ```bash
 make demo    # create three empty paired samples under assets/test
-make test    # stub run -- exercises the workflow without running any tools
+make test    # stub run -- exercises the workflow without running any tools (MODE=strainphlan etc.)
+make test-strainphlan-python   # unit tests for nextflow_scripts/strainphlan/
+make test-strainphlan          # real strainphlan run on synthetic data (needs nf-woltka + mpa426)
 make clean   # remove work directories and results
 ```
 

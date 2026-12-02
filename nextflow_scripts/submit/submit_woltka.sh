@@ -17,6 +17,7 @@
 # Change PROJECT, YOUR_EMAIL, YOUR_USERNAME, and PROJECT in the paths below.
 # Host filter (human default):
 #   mouse  GRCm39-phix-filter.sh
+#   cow    cow-taurus-indicus-filter.sh
 #   PhiX   phix-filter.sh
 
 mkdir -p logs
@@ -28,6 +29,7 @@ nextflow run /tscc/projects/ps-gilbertlab/nf-metagenomics/nextflow_scripts/metag
   --filter_script /tscc/projects/ps-gilbertlab/nf-metagenomics/nextflow_scripts/common/grch38-t2ty-phix-filter.sh \
   --databases_dir /tscc/projects/ps-gilbertlab/databases \
   --coverage_thresholds "0,1,5,10,15,20" \
+  --max_concurrent_samples 4 --keep_filtered_fastq true \
   --CPUS_PER_TASK 32 --TOTAL_CPUS 256 --cleanup_intermediate true \
   -c /tscc/projects/ps-gilbertlab/nf-metagenomics/conf/conda.config \
   -c /tscc/projects/ps-gilbertlab/nf-metagenomics/conf/tscc.config -resume

@@ -1,0 +1,14 @@
+name: mpa426
+channels:
+  - conda-forge
+  - bioconda
+dependencies:
+  - python=3.11
+  - metaphlan=4.2.6      # includes StrainPhlAn; prints "4.2.5" from --version (upstream did not bump it)
+  - phylophlan=3.2.1     # StrainPhlAn's tree step (BLASTn -> MAFFT -> RAxML)
+  - bowtie2=2.5.4        # same Bowtie2 as the mpa / mpa42 envs
+  - samtools=1.25
+  - raxml=8.2.13
+  - mafft=7.526
+  - blast=2.17.0
+  - pigz=2.8

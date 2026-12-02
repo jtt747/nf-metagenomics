@@ -1,0 +1,2040 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>nf-metagenomics tutorial</title>
+  <meta name="description" content="Interactive tutorial for the Gilbert Lab nf-metagenomics Nextflow pipeline on TSCC and elsewhere.">
+  <style>
+    :root {
+      --bg: #f4f1ea;
+      --bg-accent: #e8efe9;
+      --ink: #1f1b16;
+      --muted: #5c564d;
+      --faint: #8a8276;
+      --card: #fffcf7;
+      --border: #d9d2c5;
+      --accent: #155e4b;
+      --accent-ink: #0c3d31;
+      --accent-soft: #dceee6;
+      --warn-bg: #f8ead8;
+      --warn-ink: #7a3e09;
+      --error-bg: #f8e4e0;
+      --error-ink: #8a1f16;
+      --ok-bg: #e4efe4;
+      --ok-ink: #1e4d2b;
+      --mark: #f3d27a;
+      --code-bg: #1f1b16;
+      --code-ink: #f4f1ea;
+      --focus: #155e4b;
+      --radius: 6px;
+      --max: 72rem;
+      --sans: "Source Sans 3", "Segoe UI", "Helvetica Neue", Helvetica, Arial, sans-serif;
+      --serif: "Iowan Old Style", "Palatino Linotype", Palatino, "Times New Roman", serif;
+      --mono: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+    }
+
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #161412;
+        --bg-accent: #1d2622;
+        --ink: #f3eee6;
+        --muted: #b7aea1;
+        --faint: #8d8478;
+        --card: #201c18;
+        --border: #3a342c;
+        --accent: #7dcbaf;
+        --accent-ink: #cfeedf;
+        --accent-soft: #1d332c;
+        --warn-bg: #3a2a16;
+        --warn-ink: #f0c48a;
+        --error-bg: #3a1d1a;
+        --error-ink: #f0b4aa;
+        --ok-bg: #1d3324;
+        --ok-ink: #b7d7bc;
+        --mark: #7a5d16;
+        --code-bg: #0f0d0b;
+        --code-ink: #f3eee6;
+        --focus: #7dcbaf;
+      }
+    }
+
+    * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
+    @media (prefers-reduced-motion: reduce) {
+      html { scroll-behavior: auto; }
+      * { transition: none !important; animation: none !important; }
+    }
+
+    body {
+      margin: 0;
+      color: var(--ink);
+      background: var(--bg);
+      font-family: var(--sans);
+      font-size: 1.05rem;
+      line-height: 1.55;
+    }
+
+    a { color: var(--accent-ink); }
+    a:hover { text-decoration-thickness: 2px; }
+
+    :focus-visible {
+      outline: 2px solid var(--focus);
+      outline-offset: 2px;
+    }
+
+    [hidden] { display: none !important; }
+
+    .skip {
+      position: absolute;
+      left: 0.75rem;
+      top: -3rem;
+      background: var(--card);
+      padding: 0.4rem 0.7rem;
+      z-index: 20;
+    }
+    .skip:focus { top: 0.75rem; }
+
+    .topbar {
+      position: sticky;
+      top: 0;
+      z-index: 10;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.75rem 1.25rem;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0.85rem 1.25rem;
+      background: var(--card);
+      border-bottom: 1px solid var(--border);
+    }
+    .brand {
+      font-family: var(--serif);
+      font-size: 1.15rem;
+      font-weight: 600;
+      letter-spacing: -0.02em;
+    }
+    .brand span { color: var(--muted); font-weight: 400; }
+    .env-switch {
+      display: flex;
+      gap: 0.35rem;
+      padding: 0.2rem;
+      border: 1px solid var(--border);
+      background: var(--bg);
+    }
+    .env-switch label {
+      margin: 0;
+      padding: 0.35rem 0.7rem;
+      font-size: 0.92rem;
+      cursor: pointer;
+    }
+    .env-switch input { position: absolute; opacity: 0; pointer-events: none; }
+    .env-switch label:has(input:checked) {
+      background: var(--accent);
+      color: var(--bg);
+    }
+    @media (prefers-color-scheme: dark) {
+      .env-switch label:has(input:checked) { color: #161412; }
+    }
+
+    .layout {
+      display: grid;
+      grid-template-columns: 15.5rem minmax(0, 1fr);
+      max-width: var(--max);
+      margin: 0 auto;
+      min-height: calc(100vh - 4rem);
+    }
+
+    .sidebar {
+      padding: 1.25rem 1rem 2rem 1.25rem;
+      border-right: 1px solid var(--border);
+      background: var(--bg);
+    }
+    .sidebar h2 {
+      margin: 0 0 0.75rem;
+      font-size: 0.75rem;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--faint);
+      font-weight: 600;
+    }
+    .steps {
+      list-style: none;
+      margin: 0;
+      padding: 0;
+    }
+    .steps button {
+      width: 100%;
+      text-align: left;
+      border: 0;
+      background: transparent;
+      color: var(--muted);
+      font: inherit;
+      font-size: 0.95rem;
+      padding: 0.4rem 0.5rem;
+      cursor: pointer;
+      border-left: 3px solid transparent;
+    }
+    .steps button[aria-current="step"] {
+      color: var(--ink);
+      border-left-color: var(--accent);
+      background: var(--accent-soft);
+      font-weight: 600;
+    }
+    .mobile-nav-wrap, .mobile-nav { display: none; width: 100%; font: inherit; padding: 0.45rem; }
+
+    main {
+      padding: 1.5rem 1.4rem 3.5rem;
+    }
+    .step[hidden] { display: none !important; }
+    .step.is-active { display: block; }
+
+    h1, h2, h3 {
+      font-family: var(--serif);
+      letter-spacing: -0.02em;
+      line-height: 1.25;
+    }
+    h1 { font-size: 2rem; margin: 0 0 0.6rem; }
+    h2 { font-size: 1.4rem; margin: 1.6rem 0 0.6rem; }
+    h3 { font-size: 1.12rem; margin: 1.2rem 0 0.4rem; }
+    p { margin: 0 0 0.9rem; }
+    .lede { font-size: 1.15rem; color: var(--muted); max-width: 42rem; }
+
+    .callout {
+      padding: 0.85rem 1rem;
+      margin: 1rem 0;
+      background: var(--accent-soft);
+      border-left: 4px solid var(--accent);
+    }
+    .callout.warn { background: var(--warn-bg); border-left-color: var(--warn-ink); color: var(--warn-ink); }
+    .callout.error { background: var(--error-bg); border-left-color: var(--error-ink); color: var(--error-ink); }
+    .callout.ok { background: var(--ok-bg); border-left-color: var(--ok-ink); color: var(--ok-ink); }
+    .callout p:last-child { margin-bottom: 0; }
+
+    .choice-grid {
+      display: grid;
+      gap: 0.7rem;
+      margin: 1rem 0 1.25rem;
+    }
+    @media (min-width: 48rem) {
+      .choice-grid.two { grid-template-columns: 1fr 1fr; }
+    }
+    .choice {
+      display: grid;
+      grid-template-columns: auto 1fr;
+      gap: 0.7rem;
+      align-items: start;
+      padding: 0.85rem 0.95rem;
+      background: var(--card);
+      border: 1px solid var(--border);
+      cursor: pointer;
+    }
+    .choice:has(input:checked) {
+      border-color: var(--accent);
+      background: var(--accent-soft);
+    }
+    .choice input { margin-top: 0.3rem; }
+    .choice strong { display: block; }
+    .choice small { display: block; color: var(--muted); margin-top: 0.2rem; }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.95rem;
+      margin: 0.75rem 0 1.1rem;
+      background: var(--card);
+    }
+    th, td {
+      text-align: left;
+      vertical-align: top;
+      padding: 0.55rem 0.7rem;
+      border-bottom: 1px solid var(--border);
+    }
+    th { font-size: 0.78rem; letter-spacing: 0.04em; text-transform: uppercase; color: var(--muted); font-weight: 600; }
+    code, kbd {
+      font-family: var(--mono);
+      font-size: 0.88em;
+    }
+    p code, li code, td code, .callout code {
+      background: var(--bg-accent);
+      padding: 0.05em 0.35em;
+    }
+
+    .code-block {
+      position: relative;
+      margin: 0.8rem 0 1.1rem;
+      background: var(--code-bg);
+      color: var(--code-ink);
+      overflow: auto;
+    }
+    .code-block pre {
+      margin: 0;
+      padding: 1rem 1rem 1.1rem;
+      font-family: var(--mono);
+      font-size: 0.82rem;
+      line-height: 1.45;
+      white-space: pre;
+    }
+    .code-block mark {
+      background: var(--mark);
+      color: #1f1b16;
+      padding: 0 0.12em;
+    }
+    .copy-btn {
+      position: absolute;
+      top: 0.4rem;
+      right: 0.4rem;
+      font: inherit;
+      font-size: 0.8rem;
+      padding: 0.25rem 0.5rem;
+      border: 1px solid var(--border);
+      background: var(--card);
+      color: var(--ink);
+      cursor: pointer;
+    }
+    .copy-btn:disabled { opacity: 0.6; cursor: not-allowed; }
+
+    .form-grid {
+      display: grid;
+      gap: 0.85rem 1rem;
+      margin: 1rem 0;
+    }
+    @media (min-width: 44rem) {
+      .form-grid.two { grid-template-columns: 1fr 1fr; }
+      .form-grid.three { grid-template-columns: 1fr 1fr 1fr; }
+      .form-grid .span2 { grid-column: 1 / -1; }
+    }
+    label.field {
+      display: flex;
+      flex-direction: column;
+      gap: 0.3rem;
+      font-size: 0.92rem;
+      font-weight: 600;
+    }
+    label.field span.hint { font-weight: 400; color: var(--muted); font-size: 0.85rem; }
+    input[type="text"], input[type="email"], input[type="number"], select, textarea {
+      font: inherit;
+      padding: 0.45rem 0.55rem;
+      border: 1px solid var(--border);
+      background: var(--card);
+      color: var(--ink);
+      width: 100%;
+    }
+    details.advanced {
+      margin: 1rem 0;
+      padding: 0.7rem 0.85rem;
+      border: 1px dashed var(--border);
+    }
+    details.advanced summary {
+      cursor: pointer;
+      font-weight: 600;
+    }
+
+    .checklist {
+      list-style: none;
+      margin: 0 0 1rem;
+      padding: 0;
+    }
+    .checklist li {
+      display: grid;
+      grid-template-columns: auto 1fr;
+      gap: 0.55rem;
+      padding: 0.4rem 0;
+      border-bottom: 1px solid var(--border);
+    }
+    .checklist label { font-weight: 400; }
+
+    .status-list { list-style: none; margin: 0; padding: 0; }
+    .status-list li { padding: 0.35rem 0; }
+    .status-list .tag {
+      display: inline-block;
+      min-width: 4.2rem;
+      font-size: 0.75rem;
+      font-weight: 700;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      margin-right: 0.4rem;
+    }
+    .tag.error { color: var(--error-ink); }
+    .tag.warn { color: var(--warn-ink); }
+    .tag.ok { color: var(--ok-ink); }
+
+    .tabs { display: flex; gap: 0.35rem; margin: 1rem 0 0; }
+    .tabs button {
+      font: inherit;
+      border: 1px solid var(--border);
+      background: var(--bg);
+      color: var(--ink);
+      padding: 0.4rem 0.7rem;
+      cursor: pointer;
+    }
+    .tabs button[aria-selected="true"] {
+      background: var(--accent);
+      color: var(--bg);
+      border-color: var(--accent);
+    }
+    @media (prefers-color-scheme: dark) {
+      .tabs button[aria-selected="true"] { color: #161412; }
+    }
+
+    .tree {
+      font-family: var(--mono);
+      font-size: 0.85rem;
+      background: var(--card);
+      border: 1px solid var(--border);
+      padding: 0.85rem 1rem;
+      overflow: auto;
+      white-space: pre;
+    }
+
+    .search {
+      width: 100%;
+      margin: 0.4rem 0 1rem;
+    }
+    .trouble-card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      padding: 0.85rem 1rem;
+      margin: 0 0 0.7rem;
+    }
+    .trouble-card h3 { margin-top: 0; }
+    .trouble-card[hidden] { display: none; }
+
+    .pager {
+      display: flex;
+      justify-content: space-between;
+      gap: 0.75rem;
+      margin-top: 2rem;
+      padding-top: 1rem;
+      border-top: 1px solid var(--border);
+    }
+    .pager button {
+      font: inherit;
+      padding: 0.5rem 0.85rem;
+      border: 1px solid var(--border);
+      background: var(--card);
+      color: var(--ink);
+      cursor: pointer;
+    }
+    .pager .next {
+      background: var(--accent);
+      color: var(--bg);
+      border-color: var(--accent);
+      margin-left: auto;
+    }
+    @media (prefers-color-scheme: dark) {
+      .pager .next { color: #161412; }
+    }
+
+    .footnote { color: var(--muted); font-size: 0.92rem; }
+
+    @media (max-width: 52rem) {
+      .layout { grid-template-columns: 1fr; }
+      .sidebar { display: none; }
+      .mobile-nav-wrap, .mobile-nav { display: block; }
+      .topbar { position: static; }
+      h1 { font-size: 1.65rem; }
+      .code-block pre { white-space: pre-wrap; }
+    }
+
+    @media print {
+      .topbar, .sidebar, .pager, .copy-btn, .mobile-nav, .skip, .no-print { display: none !important; }
+      .layout { display: block; }
+      .step { display: block !important; break-inside: avoid; }
+      body { background: #fff; color: #000; }
+      .code-block { background: #fff; color: #000; border: 1px solid #000; }
+    }
+  </style>
+</head>
+<body>
+  <a class="skip" href="#main">Skip to tutorial</a>
+  <header class="topbar">
+    <div class="brand">nf-metagenomics <span>interactive tutorial</span></div>
+    <fieldset class="env-switch" role="radiogroup" aria-label="Where are you running?">
+      <legend class="visually-hidden" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);">Where are you running?</legend>
+      <label><input type="radio" name="env" value="tscc" checked> TSCC</label>
+      <label><input type="radio" name="env" value="other"> Elsewhere</label>
+    </fieldset>
+  </header>
+
+  <div class="layout">
+    <nav class="sidebar" aria-label="Tutorial steps">
+      <h2>Steps</h2>
+      <ol class="steps" id="step-list"></ol>
+    </nav>
+
+    <main id="main">
+      <label class="no-print mobile-nav-wrap" for="mobile-step">Step
+        <select id="mobile-step" class="mobile-nav"></select>
+      </label>
+
+      <section class="step is-active" id="step-overview" data-step="overview" aria-labelledby="h-overview">
+        <h1 id="h-overview">What this pipeline does</h1>
+        <p class="lede">Give nf-metagenomics a folder of paired FASTQ files. It finds the samples, cleans the reads, removes host DNA, and reports which microbes are present and what they can do.</p>
+        <p>Every run uses the same three stages. Only the last stage changes with the method you pick.</p>
+        <ol>
+          <li><strong>Find samples</strong> — pairs <code>Sample_R1.fastq.gz</code> with <code>Sample_R2.fastq.gz</code>. The text before <code>_R1</code> becomes the sample name.</li>
+          <li><strong>Clean and decontaminate</strong> — fastp trims adapters and low-quality bases, then minimap2 removes host and PhiX reads. The SRA method skips fastp on purpose.</li>
+          <li><strong>Analyze</strong> — Woltka, MetaPhlAn, HUMAnN, StrainPhlAn, or host depletion only, then merge every sample into combined tables.</li>
+        </ol>
+        <div class="callout">
+          <p>This page teaches the workflow and builds a copyable command. It does <strong>not</strong> run Nextflow, read your files, or send anything off your computer.</p>
+        </div>
+        <p>Use the TSCC / Elsewhere switch in the header at any time. Later steps change in place: TSCC uses the shared Gilbert Lab install, scratch paths, and <code>sbatch</code> scripts; elsewhere uses your clone, your databases, and a plain <code>nextflow run</code>.</p>
+        <p class="footnote">Full write-ups live beside this page: <a href="INSTALL.md">Installation</a>, <a href="USAGE.md">Usage</a>, <a href="PARAMETERS.md">Parameters</a>, <a href="OUTPUTS.md">Outputs</a>, <a href="TROUBLESHOOTING.md">Troubleshooting</a>.</p>
+      </section>
+
+      <section class="step" id="step-method" data-step="method" aria-labelledby="h-method" hidden>
+        <h1 id="h-method">Pick the question you are asking</h1>
+        <p class="lede">Copy one script per question. The command inside is already filled in — the same idea as a QIIME 2 tutorial command.</p>
+        <div class="choice-grid" id="method-choices"></div>
+        <div id="method-detail" class="callout"></div>
+        <h2>Compatibility you should not mix up</h2>
+        <table>
+          <thead>
+            <tr><th>Combination</th><th>Status</th></tr>
+          </thead>
+          <tbody>
+            <tr><td>MetaPhlAn 4.1 with <code>latest</code>, <code>mpa_vJun23_CHOCOPhlAnSGB_202403</code>, or <code>mpa_vOct22_CHOCOPhlAnSGB_202403</code></td><td>Supported. <code>mpa_vJun23_CHOCOPhlAnSGB_202403</code> is the TSCC default if you do not pass an index.</td></tr>
+            <tr><td>MetaPhlAn 4.2 with <code>mpa_vJan25_CHOCOPhlAnSGB_202503</code></td><td>Supported for <code>metaphlan</code> only. Needs the <code>mpa42</code> environment.</td></tr>
+            <tr><td>HUMAnN 4 with <code>mpa_vOct22_CHOCOPhlAnSGB_202403</code></td><td>Required marker-index pairing. ChocoPhlAn defaults to <code>dbhumann4_nextflow/chocophlan</code>.</td></tr>
+            <tr><td>HUMAnN 3.9 with a vJun23 index</td><td>Use <code>mpa_vJun23_CHOCOPhlAnSGB_202307</code> or <code>mpa_vJun23_CHOCOPhlAnSGB_202403</code>, and override ChocoPhlAn/UniRef to <code>humann3.9/</code>. Version alone does not switch those paths.</td></tr>
+            <tr><td>HUMAnN with MetaPhlAn 4.2 or vJan25</td><td><strong>Unsupported.</strong> Do not combine them.</td></tr>
+            <tr><td><code>--add_viruses</code> on MetaPhlAn 4.2</td><td>Silently ignored. Use 4.1 if you need viruses.</td></tr>
+            <tr><td>MetaPhlAn 4.2.6 with <code>mpa_vJan26_CHOCOPhlAnSGB_202605</code></td><td>Used by <code>strainphlan</code>, and by <code>metaphlan</code> with version 4.2.6. Needs the <code>mpa426</code> environment and <code>databases/metaphlan_4.2.6</code>. It prints <code>4.2.5</code> from <code>--version</code>; that is expected.</td></tr>
+            <tr><td>StrainPhlAn on SAMs kept by an earlier <code>metaphlan</code> run</td><td><strong>Unsupported.</strong> Those are vJun23 or vJan25. Use the <code>strainphlan</code> method, which maps against vJan26 itself.</td></tr>
+          </tbody>
+        </table>
+      </section>
+
+      <section class="step" id="step-where" data-step="where" aria-labelledby="h-where" hidden>
+        <h1 id="h-where">Where the work happens</h1>
+        <p class="lede">The science is the same. The paths, launch command, and disk rules are not.</p>
+        <div data-env="tscc">
+          <h2>TSCC (Gilbert Lab)</h2>
+          <p>The pipeline and reference databases are already installed. You still create Java 17, Nextflow, and the analysis conda environments in <em>your</em> account — they are not shared.</p>
+          <table>
+            <thead><tr><th>Location</th><th>Use it for</th></tr></thead>
+            <tbody>
+              <tr><td><code>/tscc/projects/ps-gilbertlab/nf-metagenomics</code></td><td>Pipeline, submit scripts, filter scripts, configs</td></tr>
+              <tr><td><code>/tscc/projects/ps-gilbertlab/databases</code></td><td>WoL2, MetaPhlAn, HUMAnN, and host genomes</td></tr>
+              <tr><td><code>/tscc/lustre/ddn/scratch/$USER/</code></td><td>FASTQ, <code>work/</code>, and <code>results/</code>. Cleared about every 90 days</td></tr>
+              <tr><td>Home (<code>~</code>, 100 GB)</td><td>Conda, Nextflow, small files. Not project output</td></tr>
+            </tbody>
+          </table>
+          <div class="callout warn">
+            <p>Keep projects on scratch, not home. Copy <code>results/</code> somewhere permanent before the 90-day purge.</p>
+          </div>
+        </div>
+        <div data-env="other" hidden>
+          <h2>Another cluster or a local machine</h2>
+          <p>Clone the repository, download each tool’s databases under one root, and pass that root as <code>--databases_dir</code>. Use absolute paths for the pipeline, the filter script, FASTQ, and output.</p>
+          <table>
+            <thead><tr><th>Config</th><th>When</th></tr></thead>
+            <tbody>
+              <tr><td><code>-c conf/conda.config</code></td><td>Always, if your environments are named <code>nf-woltka</code>, <code>mpa</code>, <code>mpa42</code>, <code>mpa426</code>, <code>humann</code>, <code>humann3</code></td></tr>
+              <tr><td><code>-c conf/local.config</code></td><td>Single machine. Lower <code>--CPUS_PER_TASK</code> and <code>--TOTAL_CPUS</code> to match the hardware. This file only includes the base config; it does not define SLURM</td></tr>
+              <tr><td>Your own <code>-c</code> SLURM file</td><td>Any other cluster. Replace partition, account, memory, and time; do not copy TSCC’s <code>csd775</code> / <code>condo</code> values blindly</td></tr>
+            </tbody>
+          </table>
+          <div class="callout warn">
+            <p>Do not use <code>-profile</code>. Profiles were removed; pass config files with <code>-c</code>.</p>
+          </div>
+        </div>
+      </section>
+
+      <section class="step" id="step-setup" data-step="setup" aria-labelledby="h-setup" hidden>
+        <h1 id="h-setup">One-time setup</h1>
+        <p class="lede">Do this once per account, in order: Conda, Java 17, Nextflow, then the analysis environments your method needs.</p>
+        <p id="setup-env-note"></p>
+        <h2>1. Conda</h2>
+        <p>Skip this if <code>conda --version</code> already works.</p>
+        <div class="code-block"><button type="button" class="copy-btn" data-copy="conda-install">Copy</button><pre id="code-conda-install">mkdir -p ~/miniconda3
+wget https://repo.anaconda.com/miniconda/Miniconda3-latest-Linux-x86_64.sh -O ~/miniconda3/miniconda.sh
+bash ~/miniconda3/miniconda.sh -b -u -p ~/miniconda3
+rm ~/miniconda3/miniconda.sh
+~/miniconda3/bin/conda init bash
+source ~/.bashrc</pre></div>
+        <h2>2. Java 17 for Nextflow</h2>
+        <p>Required. On TSCC the system <code>java -version</code> stays at 8; that is expected. Nextflow uses <code>NXF_JAVA_HOME</code> instead.</p>
+        <div class="code-block"><button type="button" class="copy-btn" data-copy="java-install">Copy</button><pre id="code-java-install">conda create -n nxf17 -y -c conda-forge openjdk=17
+echo 'export NXF_JAVA_HOME=$HOME/miniconda3/envs/nxf17' >> ~/.bashrc
+echo 'export NXF_VER=24.10.5' >> ~/.bashrc
+source ~/.bashrc
+$NXF_JAVA_HOME/bin/java -version   # should say 17</pre></div>
+        <h2>3. Nextflow</h2>
+        <div class="code-block"><button type="button" class="copy-btn" data-copy="nf-install">Copy</button><pre id="code-nf-install">curl -s https://get.nextflow.io | bash
+mkdir -p ~/bin && mv nextflow ~/bin/
+echo 'export PATH=$PATH:~/bin' >> ~/.bashrc
+source ~/.bashrc
+nextflow -version                  # should say 24.10.5</pre></div>
+        <h2>4. Analysis environments</h2>
+        <p>The pipeline activates named environments; it does not build them on the fly. <code>nf-woltka</code> is always required because every method shares QC and host removal.</p>
+        <p id="setup-env-commands-intro"></p>
+        <div class="code-block"><button type="button" class="copy-btn" data-copy="envs">Copy</button><pre id="code-envs"></pre></div>
+        <p>Details and verification commands: <a href="INSTALL.md">Installation</a>.</p>
+        <div data-env="other" hidden>
+          <h2>5. Databases (elsewhere only)</h2>
+          <p>Download each tool’s database following its own documentation, put them under one root, and point <code>--databases_dir</code> at that root. On TSCC you can skip this — the shared databases already live at <code>/tscc/projects/ps-gilbertlab/databases</code>.</p>
+        </div>
+      </section>
+
+      <section class="step" id="step-project" data-step="project" aria-labelledby="h-project" hidden>
+        <h1 id="h-project">Prepare the project folder</h1>
+        <p class="lede">One folder per project. Reads go in <code>FASTQ/</code>. Names must match the pattern exactly or the sample is skipped with no error.</p>
+        <div class="code-block"><button type="button" class="copy-btn" data-copy="mkdir">Copy</button><pre id="code-mkdir"></pre></div>
+        <h2>FASTQ names</h2>
+        <table>
+          <thead><tr><th>Works</th><th>Silently skipped</th></tr></thead>
+          <tbody>
+            <tr><td><code>sample01_R1.fastq.gz</code> / <code>sample01_R2.fastq.gz</code></td><td><code>sample01_1.fastq.gz</code></td></tr>
+            <tr><td>Anything before <code>_R1</code> becomes the sample ID</td><td><code>sample01_R1_001.fastq.gz</code> unless you symlink</td></tr>
+            <tr><td>Both mates present</td><td>Unpaired files, or uncompressed <code>.fastq</code></td></tr>
+          </tbody>
+        </table>
+        <p>If your sequencer used <code>_R1_001</code>:</p>
+        <div class="code-block"><button type="button" class="copy-btn" data-copy="symlink">Copy</button><pre>cd FASTQ
+for f in *_R1_001.fastq.gz; do ln -s "$f" "${f%_R1_001.fastq.gz}_R1.fastq.gz"; done
+for f in *_R2_001.fastq.gz; do ln -s "$f" "${f%_R2_001.fastq.gz}_R2.fastq.gz"; done</pre></div>
+        <h2>Host genome</h2>
+        <p>Wrong host is the usual reason almost all reads vanish, or almost none are removed. Check <code>processing_summary.csv</code> after the run.</p>
+        <table>
+          <thead><tr><th>Host</th><th>Standard analysis</th><th>SRA / host_depletion</th></tr></thead>
+          <tbody>
+            <tr><td>Human</td><td><code>grch38-t2ty-phix-filter.sh</code></td><td><code>grch38-t2ty-phix-hostonly.sh</code></td></tr>
+            <tr><td>Mouse</td><td><code>GRCm39-phix-filter.sh</code></td><td><code>GRCm39-phix-hostonly.sh</code></td></tr>
+            <tr><td>Cow</td><td><code>cow-taurus-indicus-filter.sh</code></td><td><code>cow-taurus-indicus-hostonly.sh</code></td></tr>
+            <tr><td>PhiX only</td><td><code>phix-filter.sh</code></td><td><code>phix-hostonly.sh</code></td></tr>
+          </tbody>
+        </table>
+        <div class="callout warn" data-method="host_depletion" hidden>
+          <p><code>host_depletion</code> must use a <code>*-hostonly.sh</code> script. SRA wants host removed without quality trimming. Do not switch to a <code>*-filter.sh</code> script.</p>
+        </div>
+        <div class="callout" data-method="woltka woltka_functional metaphlan humann strainphlan">
+          <p>Profiling methods use <code>*-filter.sh</code> (fastp then host removal). A <code>*-hostonly.sh</code> script here would skip quality trimming.</p>
+        </div>
+        <div class="callout warn" data-method="qc_host_filter" hidden>
+          <p><code>qc_host_filter</code> must use a <code>*-filter.sh</code> script. The pipeline stops with an error if given a <code>*-hostonly.sh</code> script; use <code>host_depletion</code> if you want untrimmed reads.</p>
+        </div>
+      </section>
+
+      <section class="step" id="step-build" data-step="build" aria-labelledby="h-build" hidden>
+        <h1 id="h-build">Build the command</h1>
+        <p class="lede">Fill in the placeholders, then copy the script or the Nextflow command. Yellow marks mean a value still looks like a template. Switching methods shows every flag that method actually uses.</p>
+        <form id="builder" action="#" method="get">
+          <div class="form-grid two">
+            <label class="field">Project name
+              <input type="text" id="f-project" name="project" autocomplete="off" spellcheck="false">
+              <span class="hint">Used in the SLURM job name, log files, and default paths</span>
+            </label>
+            <label class="field" data-env="tscc">TSCC username
+              <input type="text" id="f-user" name="user" autocomplete="off" spellcheck="false">
+              <span class="hint">The account name in <code>/tscc/lustre/ddn/scratch/…</code></span>
+            </label>
+            <label class="field" data-env="tscc">Notification email
+              <input type="email" id="f-email" name="email" autocomplete="off">
+            </label>
+            <label class="field">Host organism
+              <select id="f-host" name="host">
+                <option value="human">Human (GRCh38 + T2T-Y + PhiX)</option>
+                <option value="mouse">Mouse (GRCm39 + PhiX)</option>
+                <option value="cow">Cow (Taurus + Indicus + T2T-Y + PhiX)</option>
+                <option value="phix">PhiX only</option>
+              </select>
+            </label>
+          </div>
+          <div class="form-grid two" data-env="other" hidden>
+            <label class="field">Pipeline clone (absolute)
+              <input type="text" id="f-root" name="root" spellcheck="false">
+            </label>
+            <label class="field">Databases directory
+              <input type="text" id="f-db" name="db" spellcheck="false">
+            </label>
+            <label class="field">FASTQ directory
+              <input type="text" id="f-fastq" name="fastq" spellcheck="false">
+            </label>
+            <label class="field">Output directory
+              <input type="text" id="f-outdir" name="outdir" spellcheck="false">
+            </label>
+            <label class="field">Executor config
+              <select id="f-cfg" name="cfg">
+                <option value="local">Single machine (conf/local.config)</option>
+                <option value="custom">Custom SLURM config</option>
+              </select>
+            </label>
+            <label class="field" id="wrap-custom-cfg" hidden>Path to your SLURM config
+              <input type="text" id="f-custom-cfg" name="customcfg" spellcheck="false">
+            </label>
+          </div>
+
+          <h2 data-method="woltka woltka_functional metaphlan humann strainphlan">Method options</h2>
+          <p class="footnote" data-method="woltka woltka_functional metaphlan humann strainphlan">Every parameter this method reads is listed. Flags for other methods are omitted because the pipeline ignores them without warning.</p>
+
+          <div class="form-grid two" data-method="woltka woltka_functional" hidden>
+            <label class="field span2">Coverage thresholds
+              <input type="text" id="f-cov" name="cov" value="0,1,5,10,15,20">
+              <span class="hint"><code>--coverage_thresholds</code> — one BIOM table per value. High thresholds look empty on shallow data</span>
+            </label>
+          </div>
+          <div class="form-grid two" data-method="woltka_functional" hidden>
+            <label class="field">Stratify functions by taxon
+              <select id="f-strat" name="strat">
+                <option value="false">false (totals only)</option>
+                <option value="true">true (much larger tables)</option>
+              </select>
+              <span class="hint"><code>--woltka.functional.stratification_enabled</code></span>
+            </label>
+            <label class="field">Stratification rank
+              <select id="f-rank" name="rank">
+                <option value="free">free (LCA, recommended)</option>
+                <option value="none">none (genome level)</option>
+                <option value="species">species</option>
+                <option value="genus">genus</option>
+                <option value="family">family</option>
+              </select>
+              <span class="hint"><code>--woltka.functional.stratification_rank</code></span>
+            </label>
+            <label class="field span2">Functional hierarchy
+              <input type="text" id="f-ranks" name="ranks" value="metacyc" spellcheck="false">
+              <span class="hint"><code>--woltka.functional.ranks</code> — leave as <code>metacyc</code> unless you have a custom annotation set</span>
+            </label>
+          </div>
+          <div class="form-grid two" data-method="metaphlan" hidden>
+            <label class="field">MetaPhlAn version
+              <select id="f-mpa-ver" name="mpaver">
+                <option value="4.1">4.1 (mpa env, HUMAnN-compatible)</option>
+                <option value="4.2">4.2 (mpa42 env, needed for vJan25)</option>
+                <option value="4.2.6">4.2.6 (mpa426 env, vJan26)</option>
+              </select>
+              <span class="hint"><code>--metaphlan.metaphlan_version</code></span>
+            </label>
+            <label class="field">Index
+              <select id="f-mpa-index" name="mpaindex"></select>
+              <span class="hint"><code>--metaphlan.index</code> — vJun23 202403 is on TSCC for 4.1. Use vJan25 with 4.2, vJan26 with 4.2.6.</span>
+            </label>
+          </div>
+          <div class="form-grid two" data-method="humann" hidden>
+            <label class="field">HUMAnN version
+              <select id="f-hum-ver" name="humver">
+                <option value="4">4 (humann env)</option>
+                <option value="3">3.9 (humann3 env)</option>
+              </select>
+              <span class="hint"><code>--humann.humann_version</code> switches the conda env, not ChocoPhlAn. Database paths below follow this choice.</span>
+            </label>
+            <label class="field">MetaPhlAn index (inside HUMAnN)
+              <select id="f-hum-index" name="humindex"></select>
+              <span class="hint"><code>--humann.metaphlan_index</code> — marker genes only. HUMAnN 4: vOct22. HUMAnN 3.9: either vJun23 name.</span>
+            </label>
+            <label class="field">Normalization
+              <select id="f-norm" name="norm">
+                <option>Adjusted CPMs</option>
+                <option>Adjusted RPKs</option>
+                <option>RPKs</option>
+                <option>Counts</option>
+              </select>
+              <span class="hint"><code>--humann.count_normalization</code></span>
+            </label>
+            <label class="field">Memory profile
+              <select id="f-mem" name="mem">
+                <option value="maximum">maximum (faster)</option>
+                <option value="minimum">minimum (smaller RAM)</option>
+              </select>
+              <span class="hint"><code>--humann.memory_use</code></span>
+            </label>
+            <label class="field span2">Merge MetaPhlAn profiles
+              <select id="f-merge-mpa" name="mergempa">
+                <option value="true">true</option>
+                <option value="false">false</option>
+              </select>
+              <span class="hint"><code>--humann.merge_metaphlan_profiles</code> — also write a combined taxonomic table from the HUMAnN run</span>
+            </label>
+          </div>
+          <div class="form-grid two" data-method="strainphlan" hidden>
+            <label class="field span2">Clades (SGBs) to build trees for
+              <input type="text" id="f-sp-clades" name="spclades" value="auto" spellcheck="false">
+              <span class="hint"><code>--strainphlan.clades</code> — <code>auto</code> = every SGB StrainPhlAn can reconstruct in ≥ 4 samples, or SGB IDs such as <code>t__SGB4933,t__SGB1877</code>. Not species names</span>
+            </label>
+            <label class="field">Max clades
+              <input type="number" id="f-sp-max" name="spmax" min="0" value="0">
+              <span class="hint"><code>--strainphlan.max_clades</code> — 0 = all; otherwise the N found in most samples</span>
+            </label>
+            <label class="field">Tree settings
+              <select id="f-sp-mode" name="spmode">
+                <option value="accurate" selected>published strain-sharing setup (default)</option>
+                <option value="fast">StrainPhlAn's own defaults</option>
+              </select>
+              <span class="hint">Published: <code>phylophlan_mode accurate</code>, <code>sample_with_n_markers 10</code>, <code>mutation_rates</code> (Valles-Colomer 2023; Lu 2026). Own defaults: <code>fast</code>, <code>20</code>, no mutation rates</span>
+            </label>
+            <label class="field span2">Reference genomes / MAGs sheet (optional)
+              <input type="text" id="f-sp-refs" name="sprefs" spellcheck="false" placeholder="/path/to/references.tsv">
+              <span class="hint"><code>--strainphlan.reference_sheet</code> — TSV with header <code>clade  genome  name</code>; genomes are placed in that SGB's tree</span>
+            </label>
+            <label class="field span2">Strain-sharing metadata (optional)
+              <input type="text" id="f-sp-tmeta" name="sptmeta" spellcheck="false" placeholder="/path/to/transmission_metadata.tsv">
+              <span class="hint"><code>--strainphlan.transmission_metadata</code> — TSV <code>sampleID subjectID relation timepoint</code>; runs strain_transmission.py per tree</span>
+            </label>
+          </div>
+          <div class="form-grid two" data-method="metaphlan humann strainphlan" hidden>
+            <label class="field" data-method="metaphlan humann">Add viruses
+              <select id="f-viruses" name="viruses">
+                <option value="false">false</option>
+                <option value="true">true</option>
+              </select>
+              <span class="hint"><code>--metaphlan.add_viruses</code> — MetaPhlAn 4.1 only; ignored on 4.2. HUMAnN always uses 4.1 internally</span>
+            </label>
+            <label class="field">Unclassified estimation
+              <select id="f-unclass" name="unclass">
+                <option value="true">true</option>
+                <option value="false">false</option>
+              </select>
+              <span class="hint"><code>--metaphlan.unclassified_estimation</code> — opt-in on 4.1; on by default on 4.2</span>
+            </label>
+            <label class="field">Robust-average quantile (stat_q)
+              <input type="text" id="f-stat-q" name="statq" value="0.2" inputmode="decimal" spellcheck="false">
+              <span class="hint"><code>--metaphlan.stat_q</code> — 0.2 is the MetaPhlAn default (range 0 to 1) on 4.1 and 4.2. HUMAnN and StrainPhlAn use the same flag for their MetaPhlAn step</span>
+            </label>
+            <label class="field" data-method="metaphlan humann">GTDB taxonomy on merged profiles
+              <select id="f-gtdb" name="gtdb">
+                <option value="false">false</option>
+                <option value="true">true</option>
+              </select>
+              <span class="hint"><code>--metaphlan.use_gtdb_taxonomy</code> — extra merged table with GTDB names. For HUMAnN, merge MetaPhlAn profiles must stay on</span>
+            </label>
+            <label class="field" data-method="metaphlan humann">Keep alignments (SAM)
+              <select id="f-keep-aln" name="keepaln">
+                <option value="false">false</option>
+                <option value="true">true</option>
+              </select>
+              <span class="hint"><code>--metaphlan.keep_alignments</code> — publish SAM/bowtie2 files; cannot be recovered later without rerunning. For strain-level work use the strainphlan method</span>
+            </label>
+          </div>
+
+          <details class="advanced" data-method="woltka_functional metaphlan humann strainphlan" hidden>
+            <summary>Database paths (defaults from --databases_dir)</summary>
+            <div class="form-grid two" style="margin-top:0.8rem">
+              <label class="field span2" data-method="metaphlan humann">MetaPhlAn database directory
+                <input type="text" id="f-mpa-db" name="mpadb" spellcheck="false" data-auto="1">
+                <span class="hint"><code>--metaphlan.database_dir</code> — bowtie2 marker index root. Default <code>dbmetaphlan_nextflow</code>; MetaPhlAn 4.2 (vJan25) uses <code>metaphlan_4.2.4</code>, 4.2.6 (vJan26) <code>metaphlan_4.2.6</code></span>
+              </label>
+              <label class="field span2" data-method="strainphlan">MetaPhlAn 4.2.6 database directory (vJan26)
+                <input type="text" id="f-sp-db" name="spdb" spellcheck="false" data-auto="1">
+                <span class="hint"><code>--strainphlan.database_dir</code> — holds <code>mpa_vJan26_CHOCOPhlAnSGB_202605.pkl</code> and its <code>.bt2l</code> files. Default <code>metaphlan_4.2.6</code></span>
+              </label>
+              <label class="field span2" data-method="humann">ChocoPhlAn (nucleotide) database
+                <input type="text" id="f-hum-nuc" name="humnuc" spellcheck="false" data-auto="1">
+                <span class="hint"><code>--humann.nucleotide_db</code> — pangenomes. HUMAnN 4: <code>dbhumann4_nextflow/chocophlan</code>. HUMAnN 3.9: <code>humann3.9/chocophlan</code></span>
+              </label>
+              <label class="field span2" data-method="humann">UniRef (protein) database
+                <input type="text" id="f-hum-prot" name="humprot" spellcheck="false" data-auto="1">
+                <span class="hint"><code>--humann.protein_db</code></span>
+              </label>
+              <label class="field span2" data-method="humann">Utility mapping database
+                <input type="text" id="f-hum-util" name="humutil" spellcheck="false" data-auto="1">
+                <span class="hint"><code>--humann.utility_mapping_db</code> — used by HUMAnN 4; unused by 3.9</span>
+              </label>
+              <label class="field span2" data-method="woltka_functional">Gene coordinates
+                <input type="text" id="f-coords" name="coords" spellcheck="false" data-auto="1">
+                <span class="hint"><code>--woltka.functional.coords_file</code></span>
+              </label>
+              <label class="field span2" data-method="woltka_functional">Functional annotation root
+                <input type="text" id="f-funcdb" name="funcdb" spellcheck="false" data-auto="1">
+                <span class="hint"><code>--woltka.functional.database_base</code></span>
+              </label>
+            </div>
+          </details>
+
+          <details class="advanced">
+            <summary>Resources and disk (usually leave these)</summary>
+            <div class="form-grid three" style="margin-top:0.8rem">
+              <label class="field">max_concurrent_samples
+                <input type="number" id="f-max" name="max" min="1" value="4">
+              </label>
+              <label class="field" data-method="woltka woltka_functional metaphlan humann strainphlan">keep_filtered_fastq
+                <select id="f-keep-fq" name="keepfq">
+                  <option value="true">true</option>
+                  <option value="false">false</option>
+                </select>
+              </label>
+              <label class="field">CPUS_PER_TASK
+                <input type="number" id="f-cpus" name="cpus" min="1" value="32">
+              </label>
+              <label class="field">TOTAL_CPUS
+                <input type="number" id="f-total" name="total" min="1" value="256">
+              </label>
+              <label class="field" data-method="woltka woltka_functional metaphlan humann strainphlan qc_host_filter">cleanup_intermediate
+                <select id="f-clean" name="clean">
+                  <option value="true">true</option>
+                  <option value="false">false</option>
+                </select>
+              </label>
+              <label class="field" data-env="tscc">Driver job time
+                <input type="text" id="f-time" name="time" value="48:00:00">
+                <span class="hint">HUMAnN and StrainPhlAn default to 72 hours. Task time in tscc.config is separate (24h)</span>
+              </label>
+            </div>
+            <p class="footnote">Two caps limit parallelism: <code>max_concurrent_samples</code> and <code>TOTAL_CPUS / CPUS_PER_TASK</code>. Each stage uses the lower number. Nested maps such as <code>params.humann { }</code> in a <code>-c</code> file replace the whole map — pass <code>--humann.key</code> on the command line instead.</p>
+          </details>
+        </form>
+
+        <h2>Preflight</h2>
+        <div class="callout" id="validation" role="status" aria-live="polite">
+          <p>Fill in the form to check the command.</p>
+        </div>
+        <ul class="checklist" id="preflight"></ul>
+
+        <div class="tabs" role="tablist" aria-label="Generated command">
+          <button type="button" role="tab" id="tab-sbatch" aria-selected="true" aria-controls="panel-sbatch">sbatch script</button>
+          <button type="button" role="tab" id="tab-nf" aria-selected="false" aria-controls="panel-nf">nextflow run</button>
+        </div>
+        <div id="panel-sbatch" role="tabpanel" aria-labelledby="tab-sbatch">
+          <div class="code-block"><button type="button" class="copy-btn" data-copy="sbatch">Copy sbatch script</button><pre id="out-sbatch"></pre></div>
+        </div>
+        <div id="panel-nf" role="tabpanel" aria-labelledby="tab-nf" hidden>
+          <div class="code-block"><button type="button" class="copy-btn" data-copy="nf">Copy Nextflow command</button><pre id="out-nf"></pre></div>
+        </div>
+        <p class="footnote">Still unsure? Run the same command with <code>--validate_params</code> instead of executing. It prints every resolved setting and exits.</p>
+      </section>
+
+      <section class="step" id="step-launch" data-step="launch" aria-labelledby="h-launch" hidden>
+        <h1 id="h-launch">Launch and watch</h1>
+        <div data-env="tscc">
+          <p class="lede">Copy the generated script into the project folder, or copy the lab original and paste over the command. Then submit from that folder.</p>
+          <div class="code-block"><button type="button" class="copy-btn" data-copy="launch-tscc">Copy</button><pre id="code-launch-tscc"></pre></div>
+          <p>Watch it:</p>
+          <div class="code-block"><button type="button" class="copy-btn" data-copy="watch-tscc">Copy</button><pre id="code-watch-tscc"></pre></div>
+          <p>SLURM logs live in <code>logs/</code> and include the method name, so two methods in one folder do not overwrite each other.</p>
+        </div>
+        <div data-env="other" hidden>
+          <p class="lede">Run Nextflow from the project directory with absolute paths. Create the output directory first if your cluster requires it.</p>
+          <div class="code-block"><button type="button" class="copy-btn" data-copy="launch-other">Copy</button><pre id="code-launch-other"></pre></div>
+        </div>
+        <h2>What progress looks like</h2>
+        <p>Nextflow prints one line per step with how many samples have finished. Expect anywhere from under an hour (host depletion, small MetaPhlAn) to well over a day (HUMAnN on deep samples).</p>
+        <h2>If it dies partway through</h2>
+        <p>Fix the cause, then submit the same command again. Every generated command ends with <code>-resume</code>, so completed tasks in <code>work/</code> are reused. Deleting <code>work/</code> forces a full restart.</p>
+        <div class="callout warn">
+          <p>Two time limits exist on TSCC: <code>#SBATCH --time</code> for the driver job, and <code>time</code> in <code>conf/tscc.config</code> for each analysis task (24h by default). HUMAnN may need both raised.</p>
+        </div>
+      </section>
+
+      <section class="step" id="step-results" data-step="results" aria-labelledby="h-results" hidden>
+        <h1 id="h-results">Read the results</h1>
+        <p class="lede">Start at <code>results/processing_summary.csv</code> on every run, then open the main table for your method.</p>
+        <div class="tree" id="results-tree"></div>
+        <h2>processing_summary.csv</h2>
+        <p>One row per sample: reads in, reads after filtering, percent retained. A sample that lost far more reads than its neighbours usually means host contamination, a failed library, or the wrong host genome.</p>
+        <table>
+          <thead>
+            <tr><th>sample</th><th>reads_in</th><th>reads_out</th><th>pct_retained</th><th>What it often means</th></tr>
+          </thead>
+          <tbody>
+            <tr><td>S1</td><td>20,000,000</td><td>16,400,000</td><td>82%</td><td>Typical human stool after human + PhiX removal</td></tr>
+            <tr><td>S2</td><td>18,000,000</td><td>120,000</td><td>0.7%</td><td>Wrong host, or the library is mostly host</td></tr>
+            <tr><td>S3</td><td>22,000,000</td><td>21,800,000</td><td>99%</td><td>Host filter too weak for this organism, or almost no host was present</td></tr>
+          </tbody>
+        </table>
+        <p>Then confirm <code>results/sample_list.tsv</code> lists every sample you expected. Missing names almost always mean a filename that is not <code>*_R1.fastq.gz</code> / <code>*_R2.fastq.gz</code>.</p>
+        <div id="results-method"></div>
+        <p class="footnote">File-by-file descriptions: <a href="OUTPUTS.md">Output files</a>.</p>
+      </section>
+
+      <section class="step" id="step-fix" data-step="fix" aria-labelledby="h-fix" hidden>
+        <h1 id="h-fix">When something breaks</h1>
+        <p class="lede">Look in this order: the SLURM <code>.err</code> file, <code>.nextflow.log</code>, then the failing task’s work directory (<code>.command.sh</code>, <code>.command.err</code>).</p>
+        <label class="field" for="trouble-q">Search symptoms
+          <input class="search" type="search" id="trouble-q" placeholder="e.g. Java, empty BIOM, no samples, OOM">
+        </label>
+        <div id="trouble-list"></div>
+        <p class="footnote">Longer list: <a href="TROUBLESHOOTING.md">Troubleshooting</a>. If you open an issue, include <code>--validate_params</code> output, the failing step name, and that step’s <code>.command.err</code>.</p>
+      </section>
+
+      <section class="step" id="step-after" data-step="after" aria-labelledby="h-after" hidden>
+        <h1 id="h-after">After a successful run</h1>
+        <div data-env="tscc">
+          <p class="lede">Scratch is cleared about every 90 days. Copy <code>results/</code> somewhere permanent before that happens.</p>
+        </div>
+        <div data-env="other" hidden>
+          <p class="lede">Archive <code>results/</code> however your group stores finished analyses. The <code>work/</code> cache is optional once you no longer need to resume.</p>
+        </div>
+        <p><code>--cleanup_intermediate</code> already deleted SAM/BAM temps during the run. That is not the same as clearing Nextflow’s cache.</p>
+        <div class="code-block"><button type="button" class="copy-btn" data-copy="clean">Copy</button><pre>nextflow clean -f</pre></div>
+        <p>Run that from the project directory only after you are done resuming. It reclaims <code>work/</code>.</p>
+        <h2>Local developers</h2>
+        <p>To exercise the workflow without databases or real tools:</p>
+        <div class="code-block"><button type="button" class="copy-btn" data-copy="make">Copy</button><pre>make demo
+make test
+make test MODE=humann
+make clean</pre></div>
+        <p><code>make test</code> uses <code>-c conf/local.config -stub-run</code> and writes to <code>runs/&lt;timestamp&gt;/</code>.</p>
+      </section>
+
+      <div class="pager no-print">
+        <button type="button" id="btn-prev">Back</button>
+        <button type="button" id="btn-next" class="next">Next</button>
+      </div>
+    </main>
+  </div>
+
+  <script>
+(function () {
+  "use strict";
+
+  var STEPS = [
+    { id: "overview", label: "What it does" },
+    { id: "method", label: "Pick a method" },
+    { id: "where", label: "Where you run" },
+    { id: "setup", label: "One-time setup" },
+    { id: "project", label: "Prepare the project" },
+    { id: "build", label: "Build the command" },
+    { id: "launch", label: "Launch and watch" },
+    { id: "results", label: "Read the results" },
+    { id: "fix", label: "Fix problems" },
+    { id: "after", label: "After the run" }
+  ];
+
+  var METHODS = {
+    woltka: {
+      question: "Which organisms are present, at the finest resolution?",
+      notes: "Maps against whole genomes (WoL2) and reports coverage, so you can drop weakly supported hits.",
+      script: "submit_woltka.sh",
+      envs: ["nf-woltka"],
+      yamls: ["envs/woltka.yml"],
+      keepFiltered: "true",
+      time: "48:00:00",
+      log: "woltka"
+    },
+    woltka_functional: {
+      question: "Which organisms are present, and what they are capable of?",
+      notes: "Woltka taxonomy plus MetaCyc functions. Stratification (off by default) names which taxa contribute each function.",
+      script: "submit_woltka_functional.sh",
+      envs: ["nf-woltka"],
+      yamls: ["envs/woltka.yml"],
+      keepFiltered: "true",
+      time: "48:00:00",
+      log: "woltka_functional"
+    },
+    metaphlan: {
+      question: "Which organisms are present, as fast as possible?",
+      notes: "Marker genes only: quicker and lighter than Woltka. Abundances are relative, not read counts.",
+      script: "submit_metaphlan.sh",
+      envs: ["nf-woltka", "mpa"],
+      yamls: ["envs/woltka.yml", "envs/mpa.yml"],
+      keepFiltered: "true",
+      time: "48:00:00",
+      log: "metaphlan"
+    },
+    humann: {
+      question: "What is the community doing, gene by gene?",
+      notes: "Gene families and pathways, with MetaPhlAn taxonomy included. Slowest option and hardest on disk.",
+      script: "submit_humann.sh",
+      envs: ["nf-woltka", "humann"],
+      yamls: ["envs/woltka.yml", "envs/humann.yml"],
+      keepFiltered: "false",
+      time: "72:00:00",
+      log: "humann"
+    },
+    strainphlan: {
+      question: "Which strains does each sample carry, and which samples share them?",
+      notes: "MetaPhlAn 4.2.6 on the vJan26 database, then StrainPhlAn: one strain tree per SGB with pairwise strain distances. Includes MetaPhlAn profiles.",
+      script: "submit_strainphlan.sh",
+      envs: ["nf-woltka", "mpa426"],
+      yamls: ["envs/woltka.yml", "envs/mpa426.yml"],
+      keepFiltered: "true",
+      time: "72:00:00",
+      log: "strainphlan"
+    },
+    qc_host_filter: {
+      question: "I just need clean, host-free reads for another tool.",
+      notes: "fastp trimming plus host removal, the same reads the profiling methods use. Filtered FASTQs are always kept. No profiling tables.",
+      script: "submit_qc_host_filter.sh",
+      envs: ["nf-woltka"],
+      yamls: ["envs/woltka.yml"],
+      keepFiltered: null,
+      time: "48:00:00",
+      log: "qc_host_filter"
+    },
+    host_depletion: {
+      question: "I just need reads I can upload to SRA.",
+      notes: "Host removal without quality trimming. Fastest option. No profiling tables.",
+      script: "submit_host_depletion.sh",
+      envs: ["nf-woltka"],
+      yamls: ["envs/woltka.yml"],
+      keepFiltered: null,
+      time: "48:00:00",
+      log: "host_depletion"
+    }
+  };
+
+  var FILTERS = {
+    human: { filter: "grch38-t2ty-phix-filter.sh", hostonly: "grch38-t2ty-phix-hostonly.sh" },
+    mouse: { filter: "GRCm39-phix-filter.sh", hostonly: "GRCm39-phix-hostonly.sh" },
+    cow: { filter: "cow-taurus-indicus-filter.sh", hostonly: "cow-taurus-indicus-hostonly.sh" },
+    phix: { filter: "phix-filter.sh", hostonly: "phix-hostonly.sh" }
+  };
+
+  var INDEX_MPA41 = [
+    { value: "latest", label: "latest (whichever index is installed)" },
+    { value: "mpa_vJun23_CHOCOPhlAnSGB_202403", label: "mpa_vJun23_CHOCOPhlAnSGB_202403" },
+    { value: "mpa_vOct22_CHOCOPhlAnSGB_202403", label: "mpa_vOct22_CHOCOPhlAnSGB_202403" }
+  ];
+  var INDEX_MPA42 = [
+    { value: "mpa_vJan25_CHOCOPhlAnSGB_202503", label: "mpa_vJan25_CHOCOPhlAnSGB_202503" },
+    { value: "latest", label: "latest" }
+  ];
+  var INDEX_MPA426 = [
+    { value: "mpa_vJan26_CHOCOPhlAnSGB_202605", label: "mpa_vJan26_CHOCOPhlAnSGB_202605" }
+  ];
+  var INDEX_HUM4 = [
+    { value: "mpa_vOct22_CHOCOPhlAnSGB_202403", label: "mpa_vOct22_CHOCOPhlAnSGB_202403" }
+  ];
+  var INDEX_HUM3 = [
+    { value: "mpa_vJun23_CHOCOPhlAnSGB_202307", label: "mpa_vJun23_CHOCOPhlAnSGB_202307" },
+    { value: "mpa_vJun23_CHOCOPhlAnSGB_202403", label: "mpa_vJun23_CHOCOPhlAnSGB_202403" }
+  ];
+
+  var TSCC_ROOT = "/tscc/projects/ps-gilbertlab/nf-metagenomics";
+  var TSCC_DB = "/tscc/projects/ps-gilbertlab/databases";
+  var UNSAFE = /[;|&$`<>\\()\n\r]/;
+  var PLACEHOLDER = /YOUR_USERNAME|YOUR_EMAIL|PROJECT|\/path\/to\//;
+
+  var TROUBLE = [
+    { title: "FASTQ directory not found / no samples detected", tags: "fastq placeholder path samples", body: "--fastq_dir still contains YOUR_USERNAME or PROJECT, or the reads are not in a FASTQ subfolder. Confirm with ls on the project path. Files that do not end in _R1.fastq.gz / _R2.fastq.gz are skipped with no error." },
+    { title: "A sample is missing from the results", tags: "sample naming r1 r2 symlink", body: "Check results/sample_list.tsv. Rename or symlink *_R1_001.fastq.gz into the expected pattern. An unpaired mate is skipped too." },
+    { title: "Nextflow fails to start with a Java version error", tags: "java nxf17 nextflow", body: "TSCC system Java is 8. Create the nxf17 conda env and set NXF_JAVA_HOME before installing Nextflow. Confirm with $NXF_JAVA_HOME/bin/java -version (17) and nextflow -version. java -version may still say 8." },
+    { title: "conda: command not found / EnvironmentNameNotFound", tags: "conda environment mpa humann", body: "The environment for this method was never created in your account. nf-woltka is always required; add mpa, mpa42, mpa426, humann, or humann3 as listed in setup." },
+    { title: "ERROR ~ /abs or path error at startup", tags: "outdir writable scratch home", body: "--outdir does not exist or is not writable. On TSCC use a scratch path, not home." },
+    { title: "Filter script not found", tags: "filter_script absolute path", body: "When you run Nextflow directly, --filter_script must be an absolute path. Relative paths resolve against the wrong directory once Nextflow relocates work." },
+    { title: "Very few reads survive filtering", tags: "host genome processing_summary", body: "Almost always the wrong host genome. HOST=human on mouse samples removes little; the reverse removes too much. Compare rows in processing_summary.csv." },
+    { title: "A step is killed for running out of memory", tags: "oom memory vJan25 merge_humann", body: "Raise memory for that process label in conf/tscc.config (or your cluster config). MetaPhlAn vJan25 needs more RAM than older indexes; MERGE_HUMANN_RESULTS grows with sample count." },
+    { title: "A step exceeds its time limit", tags: "time sbatch tscc.config humann", body: "Two clocks: #SBATCH --time on the driver, and time in tscc.config on each task (24h default). HUMAnN on deep samples can need more than both." },
+    { title: "Everything runs one sample at a time", tags: "max_concurrent_samples cpus", body: "Check --max_concurrent_samples, then TOTAL_CPUS / CPUS_PER_TASK. Each stage uses the lower cap." },
+    { title: "HUMAnN is filling scratch", tags: "humann disk keep_filtered_fastq clean", body: "Lower --max_concurrent_samples, keep --cleanup_intermediate true, and use --keep_filtered_fastq false if you do not need published filtered reads. After success, nextflow clean -f removes the work/ cache." },
+    { title: "Empty or near-empty BIOM tables (Woltka)", tags: "woltka coverage biom shallow", body: "Thresholds are too strict for this depth. Open combined-coverage-0.biom first. If it has content and higher thresholds do not, the data are real but shallow." },
+    { title: "HUMAnN cannot find the MetaPhlAn index", tags: "humann index voct22 vjun23", body: "Pair HUMAnN 4 with mpa_vOct22_CHOCOPhlAnSGB_202403. HUMAnN 3.9 needs a vJun23 index: mpa_vJun23_CHOCOPhlAnSGB_202307 or mpa_vJun23_CHOCOPhlAnSGB_202403. vJan25 is not supported." },
+    { title: "HUMAnN 3.9 is aligning against the HUMAnN 4 ChocoPhlAn tree", tags: "humann 3 chocophlan nucleotide_db humann3.9 dbhumann4", body: "--humann.humann_version only switches the conda env. ChocoPhlAn still defaults to ${databases_dir}/dbhumann4_nextflow/chocophlan unless you pass --humann.nucleotide_db (and protein_db) under databases/humann3.9/." },
+    { title: "HUMAnN plus MetaPhlAn 4.2", tags: "humann metaphlan 4.2 vjan25", body: "Unsupported. Leave MetaPhlAn at 4.1 for HUMAnN runs." },
+    { title: "merged_pathcoverage.tsv instead of merged_reactions.tsv", tags: "humann 3 pathcoverage", body: "Not an error. HUMAnN 3.9 writes pathway coverage; HUMAnN 4 writes reactions." },
+    { title: "--add_viruses seems to do nothing", tags: "metaphlan viruses 4.2", body: "Removed in MetaPhlAn 4.2 and ignored there. Use version 4.1 for viral profiling." },
+    { title: "StrainPhlAn has no alignments", tags: "keep_alignments strainphlan", body: "Use --analysis_method strainphlan: it runs MetaPhlAn 4.2.6 and StrainPhlAn together and keeps the alignments it needs. SAMs from older metaphlan runs are vJun23/vJan25 and cannot be mixed with vJan26." },
+    { title: "strainphlan stops before mapping", tags: "strainphlan pre-flight database mpa426 sgb clades reference", body: "STRAINPHLAN_CHECK_DATABASE names the problem: install the vJan26 database (download_metaphlan_db.sh) or set --strainphlan.database_dir; create mpa426 from envs/mpa426.yml; use SGB IDs (t__SGB…) that exist in strainphlan/database_clades.tsv, not species names; give reference genomes unique names." },
+    { title: "metaphlan --version says 4.2.5 in mpa426", tags: "strainphlan version 4.2.6 4.2.5", body: "Expected. MetaPhlAn 4.2.6 did not update its version string. conda list metaphlan shows 4.2.6, and the pipeline checks that." },
+    { title: "A StrainPhlAn clade failed", tags: "strainphlan clade failed less than 4 samples", body: "Read message in strainphlan/strainphlan_summary.tsv and strainphlan/clades/<SGB>/<SGB>.strainphlan.log. 'Less than 4 samples remained after filtering' means too few samples pass the marker filters; add samples or reference genomes." },
+    { title: "A parameter appears to have no effect", tags: "wrong method typo nested map", body: "Flags for methods you are not running are ignored without warning. Confirm the key in Parameters. Nested maps in a -c file replace the whole map; pass --humann.key on the CLI." },
+    { title: "Resume reruns steps that already succeeded", tags: "resume work directory", body: "Usual causes: a changed input path, an edited script, or a deleted work/ directory. Keep work/ until the project is finished." }
+  ];
+
+  var state = {
+    step: "overview",
+    env: "tscc",
+    method: "woltka",
+    cmdTab: "sbatch",
+    lastMethod: "woltka",
+    checks: {}
+  };
+
+  function $(id) { return document.getElementById(id); }
+
+  function escapeHtml(s) {
+    return String(s).replace(/[&<>"']/g, function (c) {
+      return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c];
+    });
+  }
+
+  function highlight(text) {
+    return escapeHtml(text).replace(/YOUR_USERNAME|YOUR_EMAIL@ucsd\.edu|YOUR_EMAIL|PROJECT|\/path\/to\/[^\s\\]*/g, function (m) {
+      return "<mark>" + m + "</mark>";
+    });
+  }
+
+  function shellQuote(s) {
+    if (s == null || s === "") return s;
+    if (/^[A-Za-z0-9_./:=+-]+$/.test(s)) return s;
+    if (s.indexOf("'") !== -1) return null;
+    return "'" + s + "'";
+  }
+
+  function method() { return METHODS[state.method]; }
+
+  function pipelineRoot() {
+    return state.env === "tscc" ? TSCC_ROOT : $("f-root").value.trim();
+  }
+
+  function databasesDir() {
+    return state.env === "tscc" ? TSCC_DB : $("f-db").value.trim();
+  }
+
+  function joinPath(base, rel) {
+    return String(base || "").replace(/\/$/, "") + "/" + rel;
+  }
+
+  function qpath(p) {
+    var v = String(p || "").trim();
+    return shellQuote(v) || v;
+  }
+
+  function humannTree() {
+    return $("f-hum-ver").value === "3" ? "humann3.9" : "dbhumann4_nextflow";
+  }
+
+  function defaultMpaDb() {
+    var ver = state.method === "metaphlan" ? $("f-mpa-ver").value : "4.1";
+    if (ver === "4.2.6") return joinPath(databasesDir(), "metaphlan_4.2.6");
+    return joinPath(databasesDir(), ver === "4.2" ? "metaphlan_4.2.4" : "dbmetaphlan_nextflow");
+  }
+
+  function defaultSpDb() {
+    return joinPath(databasesDir(), "metaphlan_4.2.6");
+  }
+
+  function defaultHumNuc() {
+    return joinPath(databasesDir(), humannTree() + "/chocophlan");
+  }
+
+  function defaultHumProt() {
+    return joinPath(databasesDir(), humannTree() + "/uniref");
+  }
+
+  function defaultHumUtil() {
+    return joinPath(databasesDir(), humannTree() + "/utility_mapping");
+  }
+
+  function defaultCoords() {
+    return joinPath(databasesDir(), "wol2_functional/ftp.microbio.me/pub/wol2/proteins/coords.txt.xz");
+  }
+
+  function defaultFuncDb() {
+    return joinPath(databasesDir(), "wol2_functional/ftp.microbio.me/pub/wol2/function");
+  }
+
+  function fillAuto(id, val, force) {
+    var el = $(id);
+    if (!el) return;
+    if (force || el.dataset.auto !== "0") {
+      el.value = val;
+      el.dataset.auto = "1";
+    }
+  }
+
+  function syncDbPaths(opts) {
+    opts = opts || {};
+    fillAuto("f-mpa-db", defaultMpaDb(), opts.forceAll || opts.forceMpa);
+    fillAuto("f-sp-db", defaultSpDb(), opts.forceAll);
+    fillAuto("f-coords", defaultCoords(), opts.forceAll);
+    fillAuto("f-funcdb", defaultFuncDb(), opts.forceAll);
+    fillAuto("f-hum-nuc", defaultHumNuc(), opts.forceAll || opts.forceHum);
+    fillAuto("f-hum-prot", defaultHumProt(), opts.forceAll || opts.forceHum);
+    fillAuto("f-hum-util", defaultHumUtil(), opts.forceAll || opts.forceHum);
+  }
+
+  function fieldOrDefault(id, fallback) {
+    var el = $(id);
+    var v = el ? el.value.trim() : "";
+    return v || fallback;
+  }
+
+  function filterName() {
+    var pair = FILTERS[$("f-host").value] || FILTERS.human;
+    return state.method === "host_depletion" ? pair.hostonly : pair.filter;
+  }
+
+  function filterPath() {
+    return pipelineRoot().replace(/\/$/, "") + "/nextflow_scripts/common/" + filterName();
+  }
+
+  function fastqDir() {
+    if (state.env === "other") return $("f-fastq").value.trim();
+    return "/tscc/lustre/ddn/scratch/" + $("f-user").value.trim() + "/" + $("f-project").value.trim() + "/FASTQ";
+  }
+
+  function outDir() {
+    if (state.env === "other") return $("f-outdir").value.trim();
+    return "/tscc/lustre/ddn/scratch/" + $("f-user").value.trim() + "/" + $("f-project").value.trim() + "/results";
+  }
+
+  function collect() {
+    return {
+      env: state.env,
+      method: state.method,
+      project: $("f-project").value.trim(),
+      user: $("f-user").value.trim(),
+      email: $("f-email").value.trim(),
+      host: $("f-host").value,
+      root: pipelineRoot(),
+      db: databasesDir(),
+      fastq: fastqDir(),
+      outdir: outDir(),
+      filter: filterPath(),
+      filterBase: filterName(),
+      cfg: $("f-cfg").value,
+      customCfg: $("f-custom-cfg").value.trim(),
+      cov: $("f-cov").value.trim(),
+      strat: $("f-strat").value,
+      rank: $("f-rank").value,
+      ranks: $("f-ranks").value.trim(),
+      coords: fieldOrDefault("f-coords", defaultCoords()),
+      funcDb: fieldOrDefault("f-funcdb", defaultFuncDb()),
+      mpaVer: $("f-mpa-ver").value,
+      mpaIndex: $("f-mpa-index").value.trim(),
+      mpaDb: fieldOrDefault("f-mpa-db", defaultMpaDb()),
+      keepAln: $("f-keep-aln").value,
+      unclass: $("f-unclass").value,
+      viruses: $("f-viruses").value,
+      gtdb: $("f-gtdb").value,
+      statQ: $("f-stat-q").value.trim(),
+      humVer: $("f-hum-ver").value,
+      humIndex: $("f-hum-index").value.trim(),
+      nuc: fieldOrDefault("f-hum-nuc", defaultHumNuc()),
+      prot: fieldOrDefault("f-hum-prot", defaultHumProt()),
+      util: fieldOrDefault("f-hum-util", defaultHumUtil()),
+      norm: $("f-norm").value,
+      mem: $("f-mem").value,
+      mergeMpa: $("f-merge-mpa").value,
+      spClades: $("f-sp-clades").value.trim(),
+      spMax: $("f-sp-max").value.trim(),
+      spMode: $("f-sp-mode").value,
+      spRefs: $("f-sp-refs").value.trim(),
+      spTmeta: $("f-sp-tmeta").value.trim(),
+      spDb: fieldOrDefault("f-sp-db", defaultSpDb()),
+      max: $("f-max").value.trim(),
+      keepFq: $("f-keep-fq").value,
+      cpus: $("f-cpus").value.trim(),
+      total: $("f-total").value.trim(),
+      clean: $("f-clean").value,
+      time: $("f-time").value.trim()
+    };
+  }
+
+  function validate(d) {
+    var issues = [];
+    function add(level, msg) {
+      if (issues.some(function (i) { return i.level === level && i.msg === msg; })) return;
+      issues.push({ level: level, msg: msg });
+    }
+
+    var textFields = [
+      d.project, d.root, d.db, d.fastq, d.outdir, d.filter, d.cov, d.ranks,
+      d.coords, d.funcDb, d.mpaIndex, d.mpaDb, d.statQ, d.humIndex, d.nuc, d.prot, d.util,
+      d.customCfg, d.time, d.spClades, d.spMax, d.spRefs, d.spTmeta, d.spDb
+    ];
+    if (d.env === "tscc") textFields.push(d.user, d.email);
+    textFields.forEach(function (v) {
+      if (v && UNSAFE.test(v)) add("error", "A field contains a shell metacharacter (; | & $ ` < > \\). Remove it so the generated command stays safe to paste.");
+    });
+
+    if (!d.method || !METHODS[d.method]) add("error", "Choose an analysis method.");
+    if (!d.project) add("error", "Project name is required.");
+    if (d.project && !/^[A-Za-z0-9._-]+$/.test(d.project)) add("error", "Project name should use letters, numbers, dots, dashes, or underscores only (SLURM job names are picky).");
+
+    if (d.env === "tscc") {
+      if (!d.user) add("error", "TSCC username is required.");
+      if (PLACEHOLDER.test(d.user) || d.user === "YOUR_USERNAME") add("error", "Replace YOUR_USERNAME with your TSCC account name.");
+      if (!d.email || PLACEHOLDER.test(d.email)) add("error", "Replace YOUR_EMAIL@ucsd.edu with your address.");
+      else if (d.email.indexOf("@") === -1) add("error", "Email does not look like an address.");
+      if (d.outdir.indexOf("/tscc/nfs/home/") !== -1 || /^\/(home|Users)\//.test(d.outdir)) {
+        add("warn", "Output path looks like a home directory. Home is capped at 100 GB; use scratch.");
+      }
+    } else {
+      ["root", "db", "fastq", "outdir", "filter"].forEach(function (k) {
+        var label = { root: "pipeline clone", db: "databases directory", fastq: "FASTQ directory", outdir: "output directory", filter: "filter script" }[k];
+        if (!d[k]) add("error", "Set the " + label + ".");
+        else if (d[k].charAt(0) !== "/") add("warn", "The " + label + " is not an absolute path. Relative --filter_script paths fail once Nextflow relocates work.");
+      });
+      if (PLACEHOLDER.test(d.root + d.db + d.fastq + d.outdir)) add("error", "Replace /path/to/… placeholders with real directories.");
+      if (d.cfg === "custom" && !d.customCfg) add("error", "Provide the path to your SLURM config, or switch back to the local config.");
+    }
+
+    if (PLACEHOLDER.test(d.project)) add("error", "Replace PROJECT with your project folder name.");
+    if (!d.filter) add("error", "A host filter script is required.");
+    if (d.method === "host_depletion" && d.filterBase.indexOf("hostonly") === -1) {
+      add("error", "host_depletion must use a *-hostonly.sh filter (SRA expects untrimmed reads).");
+    }
+    if (d.method === "qc_host_filter" && d.filterBase.indexOf("hostonly") !== -1) {
+      add("error", "qc_host_filter must use a *-filter.sh script (fastp + host removal).");
+    } else if (d.method !== "host_depletion" && d.filterBase.indexOf("hostonly") !== -1) {
+      add("warn", "A *-hostonly.sh filter skips fastp. That is correct for SRA, not for profiling.");
+    }
+
+    if (!/^[1-9]\d*$/.test(d.max)) add("error", "max_concurrent_samples must be an integer ≥ 1.");
+    if (!/^[1-9]\d*$/.test(d.cpus) || !/^[1-9]\d*$/.test(d.total)) add("error", "CPUS_PER_TASK and TOTAL_CPUS must be integers ≥ 1.");
+
+    if (d.method === "woltka" || d.method === "woltka_functional") {
+      if (!/^\d+(,\d+)*$/.test(d.cov)) add("error", "Coverage thresholds must be comma-separated non-negative integers, e.g. 0,1,5,10,15,20.");
+    }
+    if (d.method === "woltka_functional") {
+      if (["free", "none", "species", "genus", "family"].indexOf(d.rank) === -1) {
+        add("error", "Stratification rank must be free, none, species, genus, or family.");
+      }
+      if (!d.ranks) add("error", "Functional hierarchy (--woltka.functional.ranks) is required. Use metacyc unless you have a custom set.");
+      if (d.ranks && !/^[A-Za-z0-9._,-]+$/.test(d.ranks)) add("error", "Functional hierarchy should be a comma-separated name list, e.g. metacyc.");
+      if (!d.coords) add("error", "Set --woltka.functional.coords_file.");
+      if (!d.funcDb) add("error", "Set --woltka.functional.database_base.");
+    }
+    if (d.method === "metaphlan" && d.mpaVer === "4.2" && /vJan25/i.test(d.mpaIndex) === false && d.mpaIndex !== "latest") {
+      add("warn", "MetaPhlAn 4.2 is required for vJan25. Confirm the index name and that the mpa42 environment exists.");
+    }
+    if (d.method === "metaphlan" && d.mpaVer === "4.2") {
+      add("warn", "MetaPhlAn 4.2 needs the mpa42 environment and about 80 GB for vJan25 on TSCC. --add_viruses is ignored.");
+      if (state.env === "tscc" && d.mpaDb.indexOf("metaphlan_4.2.4") === -1) {
+        add("warn", "On TSCC the vJan25 index lives in " + TSCC_DB + "/metaphlan_4.2.4. Point the MetaPhlAn database directory there.");
+      }
+    }
+    if (d.method === "metaphlan" && d.mpaVer === "4.2.6") {
+      if (d.mpaIndex !== "mpa_vJan26_CHOCOPhlAnSGB_202605") add("warn", "MetaPhlAn 4.2.6 is set up here for the vJan26 index (mpa_vJan26_CHOCOPhlAnSGB_202605).");
+      if (state.env === "tscc" && d.mpaDb.indexOf("metaphlan_4.2.6") === -1) {
+        add("warn", "On TSCC the vJan26 index lives in " + TSCC_DB + "/metaphlan_4.2.6. Point the MetaPhlAn database directory there.");
+      }
+    }
+    if (d.method === "strainphlan") {
+      var cl = d.spClades;
+      if (!cl) add("error", "Set --strainphlan.clades to auto or a list of SGB IDs.");
+      else if (cl !== "auto" && !/^t__[A-Za-z0-9_.-]+(,t__[A-Za-z0-9_.-]+)*$/.test(cl)) {
+        add("error", "--strainphlan.clades takes auto or comma-separated SGB IDs such as t__SGB4933,t__SGB1877 (no spaces, no species names).");
+      }
+      if (!/^\d+$/.test(d.spMax)) add("error", "--strainphlan.max_clades must be 0 (no cap) or a positive integer.");
+      if (cl === "auto" && d.spMax === "0") add("warn", "auto with no cap builds a tree for every reconstructable SGB, possibly hundreds of SLURM jobs in gut data. Fine on TSCC; set max_clades to limit it.");
+      if (!d.spDb) add("error", "Set --strainphlan.database_dir.");
+      [["reference sheet", d.spRefs], ["strain-sharing metadata", d.spTmeta]].forEach(function (pair) {
+        if (pair[1] && pair[1].charAt(0) !== "/") add("warn", "The " + pair[0] + " path is not absolute.");
+        if (pair[1] && PLACEHOLDER.test(pair[1])) add("error", "Replace the /path/to/ placeholder in the " + pair[0] + " field, or clear it.");
+      });
+      if (state.env === "tscc" && d.spDb.indexOf("metaphlan_4.2.6") === -1) {
+        add("warn", "On TSCC the vJan26 database lives in " + TSCC_DB + "/metaphlan_4.2.6.");
+      }
+    }
+    if ((d.method === "metaphlan" || d.method === "humann") && d.viruses === "true" && d.method === "metaphlan" && d.mpaVer === "4.2") {
+      add("warn", "--metaphlan.add_viruses is ignored on MetaPhlAn 4.2.");
+    }
+    if (d.method === "humann") {
+      var allowed = d.humVer === "3"
+        ? ["mpa_vJun23_CHOCOPhlAnSGB_202307", "mpa_vJun23_CHOCOPhlAnSGB_202403"]
+        : ["mpa_vOct22_CHOCOPhlAnSGB_202403"];
+      if (allowed.indexOf(d.humIndex) === -1) {
+        add("error", "HUMAnN " + (d.humVer === "3" ? "3.9" : "4") + " must use " + allowed.join(" or ") + ".");
+      }
+      if (/vJan25/i.test(d.humIndex)) add("error", "vJan25 is not supported by HUMAnN.");
+      if (d.humVer === "3" && d.norm === "Adjusted RPKs") add("warn", "Adjusted RPKs is not available on HUMAnN 3.9; output stays as native RPKs.");
+      if (d.humVer === "3" && /dbhumann4_nextflow/.test(d.nuc + d.prot)) {
+        add("warn", "HUMAnN 3.9 is still pointing at dbhumann4_nextflow. Use databases/humann3.9/{chocophlan,uniref}.");
+      }
+      if (d.humVer === "4" && /humann3\.9/.test(d.nuc + d.prot)) {
+        add("warn", "HUMAnN 4 is pointing at humann3.9 trees. Use dbhumann4_nextflow/{chocophlan,uniref} unless that is intentional.");
+      }
+      if (!d.nuc || !d.prot) add("error", "HUMAnN needs --humann.nucleotide_db and --humann.protein_db.");
+      if (d.mergeMpa === "false" && d.gtdb === "true") {
+        add("warn", "GTDB conversion only runs when MetaPhlAn profiles are merged. Turn merge_metaphlan_profiles back on, or ignore use_gtdb_taxonomy.");
+      }
+    }
+    if ((d.method === "metaphlan" || d.method === "humann") && !d.mpaDb) {
+      add("error", "Set --metaphlan.database_dir.");
+    }
+    if (d.method === "metaphlan" || d.method === "humann" || d.method === "strainphlan") {
+      var statNum = Number(d.statQ);
+      // Same plain-decimal form the MetaPhlAn and HUMAnN scripts accept (0, 1, 0.2, 0.20, .2).
+      if (d.statQ === "" || !/^[0-9]*\.?[0-9]+$/.test(d.statQ) || !isFinite(statNum) || statNum < 0 || statNum > 1) {
+        add("error", "--metaphlan.stat_q must be a number from 0 to 1 inclusive.");
+      }
+    }
+
+    var quoteFail = [d.root, d.db, d.fastq, d.outdir, d.filter, d.customCfg, d.mpaDb, d.nuc, d.prot, d.util, d.coords, d.funcDb, d.spDb, d.spRefs, d.spTmeta].some(function (p) {
+      return p && shellQuote(p) === null;
+    });
+    if (quoteFail) add("error", "A path contains a single quote, which this builder will not embed in a shell command.");
+
+    if (!issues.some(function (i) { return i.level === "error"; })) {
+      add("ok", "No blocking issues. Copy the command, then run --validate_params once before a long job if you want a dry print of resolved settings.");
+    }
+    return issues;
+  }
+
+  function methodFlags(d) {
+    var lines = [];
+    if (d.method === "woltka" || d.method === "woltka_functional") {
+      lines.push("  --coverage_thresholds \"" + d.cov + "\" \\");
+    }
+    if (d.method === "woltka_functional") {
+      lines.push("  --woltka.functional.stratification_enabled " + d.strat + " \\");
+      lines.push("  --woltka.functional.stratification_rank " + d.rank + " \\");
+      lines.push("  --woltka.functional.ranks " + d.ranks + " \\");
+      lines.push("  --woltka.functional.coords_file " + qpath(d.coords) + " \\");
+      lines.push("  --woltka.functional.database_base " + qpath(d.funcDb) + " \\");
+    }
+    if (d.method === "metaphlan") {
+      lines.push("  --metaphlan.metaphlan_version \"" + d.mpaVer + "\" \\");
+      lines.push("  --metaphlan.index " + d.mpaIndex + " \\");
+      lines.push("  --metaphlan.database_dir " + qpath(d.mpaDb) + " \\");
+      lines.push("  --metaphlan.add_viruses " + d.viruses + " \\");
+      lines.push("  --metaphlan.unclassified_estimation " + d.unclass + " \\");
+      lines.push("  --metaphlan.stat_q " + d.statQ + " \\");
+      lines.push("  --metaphlan.use_gtdb_taxonomy " + d.gtdb + " \\");
+      lines.push("  --metaphlan.keep_alignments " + d.keepAln + " \\");
+    }
+    if (d.method === "humann") {
+      lines.push("  --humann.humann_version \"" + d.humVer + "\" \\");
+      lines.push("  --humann.metaphlan_index " + d.humIndex + " \\");
+      lines.push("  --humann.nucleotide_db " + qpath(d.nuc) + " \\");
+      lines.push("  --humann.protein_db " + qpath(d.prot) + " \\");
+      lines.push("  --humann.utility_mapping_db " + qpath(d.util) + " \\");
+      lines.push("  --humann.count_normalization \"" + d.norm + "\" \\");
+      lines.push("  --humann.memory_use " + d.mem + " \\");
+      lines.push("  --humann.merge_metaphlan_profiles " + d.mergeMpa + " \\");
+      lines.push("  --metaphlan.database_dir " + qpath(d.mpaDb) + " \\");
+      lines.push("  --metaphlan.add_viruses " + d.viruses + " \\");
+      lines.push("  --metaphlan.unclassified_estimation " + d.unclass + " \\");
+      lines.push("  --metaphlan.stat_q " + d.statQ + " \\");
+      lines.push("  --metaphlan.use_gtdb_taxonomy " + d.gtdb + " \\");
+      lines.push("  --metaphlan.keep_alignments " + d.keepAln + " \\");
+    }
+    if (d.method === "strainphlan") {
+      lines.push("  --strainphlan.database_dir " + qpath(d.spDb) + " \\");
+      lines.push("  --strainphlan.index mpa_vJan26_CHOCOPhlAnSGB_202605 \\");
+      lines.push("  --strainphlan.clades " + d.spClades + " \\");
+      if (d.spMax !== "0") lines.push("  --strainphlan.max_clades " + d.spMax + " \\");
+      lines.push("  --strainphlan.phylophlan_mode " + d.spMode + " \\");
+      lines.push("  --strainphlan.sample_with_n_markers " + (d.spMode === "fast" ? "20" : "10") + " \\");
+      lines.push("  --strainphlan.mutation_rates " + (d.spMode === "fast" ? "false" : "true") + " \\");
+      lines.push("  --strainphlan.keep_alignments true \\");
+      if (d.spRefs) lines.push("  --strainphlan.reference_sheet " + qpath(d.spRefs) + " \\");
+      if (d.spTmeta) lines.push("  --strainphlan.transmission_metadata " + qpath(d.spTmeta) + " \\");
+      lines.push("  --metaphlan.unclassified_estimation " + d.unclass + " \\");
+      lines.push("  --metaphlan.stat_q " + d.statQ + " \\");
+    }
+    if (d.method === "host_depletion") {
+      lines.push("  --max_concurrent_samples " + d.max + " \\");
+      lines.push("  --CPUS_PER_TASK " + d.cpus + " --TOTAL_CPUS " + d.total + " \\");
+    } else if (d.method === "qc_host_filter") {
+      lines.push("  --max_concurrent_samples " + d.max + " \\");
+      lines.push("  --CPUS_PER_TASK " + d.cpus + " --TOTAL_CPUS " + d.total + " --cleanup_intermediate " + d.clean + " \\");
+    } else {
+      lines.push("  --max_concurrent_samples " + d.max + " --keep_filtered_fastq " + d.keepFq + " \\");
+      lines.push("  --CPUS_PER_TASK " + d.cpus + " --TOTAL_CPUS " + d.total + " --cleanup_intermediate " + d.clean + " \\");
+    }
+    return lines;
+  }
+
+  function configLines(d) {
+    var root = shellQuote(d.root) || d.root;
+    var conda = root + "/conf/conda.config";
+    var second;
+    if (d.env === "tscc") second = root + "/conf/tscc.config";
+    else if (d.cfg === "local") second = root + "/conf/local.config";
+    else second = shellQuote(d.customCfg) || d.customCfg;
+    return [
+      "  -c " + conda + " \\",
+      "  -c " + second + " -resume"
+    ];
+  }
+
+  function nextflowCommand(d) {
+    var nf = (shellQuote(d.root) || d.root) + "/nextflow_scripts/metagenomics_pipeline.nf";
+    var lines = [
+      "nextflow run " + nf + " \\",
+      "  --analysis_method " + d.method + " \\",
+      "  --fastq_dir " + (shellQuote(d.fastq) || d.fastq) + " \\",
+      "  --outdir " + (shellQuote(d.outdir) || d.outdir) + " \\",
+      "  --filter_script " + (shellQuote(d.filter) || d.filter) + " \\",
+      "  --databases_dir " + (shellQuote(d.db) || d.db) + " \\"
+    ];
+    return lines.concat(methodFlags(d), configLines(d)).join("\n");
+  }
+
+  function sbatchScript(d) {
+    var m = METHODS[d.method];
+    var comments = [
+      "# Change PROJECT, YOUR_EMAIL, YOUR_USERNAME, and PROJECT in the paths below."
+    ];
+    if (d.method === "host_depletion") {
+      comments.push("# This method needs a *-hostonly.sh filter (no fastp). Alternatives:");
+      comments.push("#   mouse  GRCm39-phix-hostonly.sh");
+      comments.push("#   cow    cow-taurus-indicus-hostonly.sh");
+      comments.push("#   PhiX   phix-hostonly.sh");
+    } else if (d.method === "qc_host_filter") {
+      comments.push("# This method needs a *-filter.sh script (fastp + host removal). Human default:");
+      comments.push("#   mouse  GRCm39-phix-filter.sh");
+      comments.push("#   cow    cow-taurus-indicus-filter.sh");
+      comments.push("#   PhiX   phix-filter.sh");
+      comments.push("# Filtered reads are always kept, in results/<filter-name>-filtered-fastq/.");
+    } else {
+      comments.push("# Host filter (human default):");
+      comments.push("#   mouse  GRCm39-phix-filter.sh");
+      comments.push("#   cow    cow-taurus-indicus-filter.sh");
+      comments.push("#   PhiX   phix-filter.sh");
+    }
+    return [
+      "#!/bin/bash",
+      "#SBATCH --job-name=" + d.project + "_" + m.log,
+      "#SBATCH --nodes=1",
+      "#SBATCH --ntasks=1",
+      "#SBATCH --cpus-per-task=16",
+      "#SBATCH --time=" + d.time,
+      "#SBATCH --array=1",
+      "#SBATCH --mem=64G",
+      "#SBATCH -p condo",
+      "#SBATCH -q condo",
+      "#SBATCH -A csd775",
+      "#SBATCH --mail-type=BEGIN,END",
+      "#SBATCH --mail-user=" + d.email,
+      "#SBATCH --output=logs/" + d.project + "_" + m.log + "_%j.out",
+      "#SBATCH --error=logs/" + d.project + "_" + m.log + "_%j.err",
+      "",
+      comments.join("\n"),
+      "",
+      "mkdir -p logs",
+      "",
+      nextflowCommand(d)
+    ].join("\n");
+  }
+
+  function applyVisibility() {
+    document.querySelectorAll("[data-env]").forEach(function (el) {
+      var ok = el.getAttribute("data-env").split(/\s+/).indexOf(state.env) !== -1;
+      el.hidden = !ok;
+    });
+    document.querySelectorAll("[data-method]").forEach(function (el) {
+      var ok = el.getAttribute("data-method").split(/\s+/).indexOf(state.method) !== -1;
+      el.hidden = !ok;
+    });
+  }
+
+  function setStep(id) {
+    state.step = id;
+    document.querySelectorAll(".step").forEach(function (el) {
+      var on = el.getAttribute("data-step") === id;
+      el.classList.toggle("is-active", on);
+      el.hidden = !on;
+    });
+    document.querySelectorAll(".steps button").forEach(function (btn) {
+      if (btn.getAttribute("data-step") === id) btn.setAttribute("aria-current", "step");
+      else btn.removeAttribute("aria-current");
+    });
+    $("mobile-step").value = id;
+    var idx = STEPS.findIndex(function (s) { return s.id === id; });
+    $("btn-prev").disabled = idx <= 0;
+    $("btn-next").disabled = idx >= STEPS.length - 1;
+    $("btn-next").textContent = idx >= STEPS.length - 1 ? "Done" : "Next";
+    save();
+    if (id !== "overview") $("main").scrollIntoView({ block: "start" });
+  }
+
+  function renderNav() {
+    var ol = $("step-list");
+    var sel = $("mobile-step");
+    ol.innerHTML = "";
+    sel.innerHTML = "";
+    STEPS.forEach(function (s, i) {
+      var li = document.createElement("li");
+      var btn = document.createElement("button");
+      btn.type = "button";
+      btn.setAttribute("data-step", s.id);
+      btn.textContent = (i + 1) + ". " + s.label;
+      btn.addEventListener("click", function () { setStep(s.id); });
+      li.appendChild(btn);
+      ol.appendChild(li);
+      var opt = document.createElement("option");
+      opt.value = s.id;
+      opt.textContent = (i + 1) + ". " + s.label;
+      sel.appendChild(opt);
+    });
+  }
+
+  function renderMethods() {
+    var box = $("method-choices");
+    box.innerHTML = "";
+    Object.keys(METHODS).forEach(function (key) {
+      var m = METHODS[key];
+      var lab = document.createElement("label");
+      lab.className = "choice";
+      lab.innerHTML = "<input type=\"radio\" name=\"method\" value=\"" + key + "\"" + (state.method === key ? " checked" : "") + ">" +
+        "<span><strong>" + escapeHtml(m.question) + "</strong><small><code>" + m.script + "</code> — " + escapeHtml(m.notes) + "</small></span>";
+      lab.querySelector("input").addEventListener("change", function () {
+        state.method = key;
+        onMethodChange();
+        refresh();
+      });
+      box.appendChild(lab);
+    });
+  }
+
+  function fillSelect(sel, options, fallback) {
+    var keep = sel.value;
+    sel.innerHTML = options.map(function (o) {
+      return "<option value=\"" + o.value + "\">" + escapeHtml(o.label) + "</option>";
+    }).join("");
+    var values = options.map(function (o) { return o.value; });
+    sel.value = values.indexOf(keep) !== -1 ? keep : fallback;
+  }
+
+  function syncIndexSelects() {
+    var mv = $("f-mpa-ver").value;
+    fillSelect($("f-mpa-index"), mv === "4.2.6" ? INDEX_MPA426 : mv === "4.2" ? INDEX_MPA42 : INDEX_MPA41,
+      mv === "4.2.6" ? "mpa_vJan26_CHOCOPhlAnSGB_202605" : mv === "4.2" ? "mpa_vJan25_CHOCOPhlAnSGB_202503" : "latest");
+    fillSelect($("f-hum-index"), $("f-hum-ver").value === "3" ? INDEX_HUM3 : INDEX_HUM4,
+      $("f-hum-ver").value === "3" ? "mpa_vJun23_CHOCOPhlAnSGB_202307" : "mpa_vOct22_CHOCOPhlAnSGB_202403");
+  }
+
+  function onMethodChange() {
+    var m = method();
+    if ($("f-keep-fq")) $("f-keep-fq").value = m.keepFiltered || "true";
+    if ($("f-time")) $("f-time").value = m.time;
+    syncIndexSelects();
+    syncDbPaths();
+    state.lastMethod = state.method;
+  }
+
+  function envsForMethod() {
+    if (state.method === "metaphlan" && $("f-mpa-ver").value === "4.2") {
+      return { names: ["nf-woltka", "mpa42"], yamls: ["envs/woltka.yml", "envs/mpa42.yml"] };
+    }
+    if (state.method === "metaphlan" && $("f-mpa-ver").value === "4.2.6") {
+      return { names: ["nf-woltka", "mpa426"], yamls: ["envs/woltka.yml", "envs/mpa426.yml"] };
+    }
+    if (state.method === "humann" && $("f-hum-ver").value === "3") {
+      return { names: ["nf-woltka", "humann3"], yamls: ["envs/woltka.yml", "envs/humann3.yml"] };
+    }
+    return { names: method().envs.slice(), yamls: method().yamls.slice() };
+  }
+
+  function renderSetup() {
+    var root = state.env === "tscc" ? TSCC_ROOT : ($("f-root").value.trim() || "/path/to/nf-metagenomics");
+    var needed = envsForMethod();
+    $("setup-env-note").textContent = state.env === "tscc"
+      ? "On TSCC the pipeline and databases are already installed. You still need nxf17, Nextflow, and these conda environments in your account: " + needed.names.join(", ") + "."
+      : "On your machine, clone the repo, install the same toolchain, create these environments, and download databases: " + needed.names.join(", ") + ".";
+    var lines = ["cd " + root + "   # or your own clone", ""];
+    needed.yamls.forEach(function (y, i) {
+      lines.push("conda env create -f " + y + "     # " + needed.names[i]);
+    });
+    $("code-envs").textContent = lines.join("\n");
+    $("setup-env-commands-intro").textContent = "Create only what this method needs:";
+  }
+
+  function renderProjectCmds() {
+    var project = $("f-project").value.trim() || "MyProject";
+    var user = $("f-user").value.trim() || "$USER";
+    var block;
+    if (state.env === "tscc") {
+      block = "mkdir -p /tscc/lustre/ddn/scratch/" + user + "/" + project + "/FASTQ\n" +
+        "cd /tscc/lustre/ddn/scratch/" + user + "/" + project + "\n" +
+        "# copy or link paired reads into FASTQ/\n" +
+        "cp " + TSCC_ROOT + "/nextflow_scripts/submit/" + method().script + " .\n" +
+        "mkdir -p logs";
+    } else {
+      block = "mkdir -p /path/to/project/FASTQ\n" +
+        "cd /path/to/project\n" +
+        "# copy or link paired reads into FASTQ/";
+    }
+    $("code-mkdir").textContent = block;
+  }
+
+  function renderPreflight() {
+    var items;
+    if (state.env === "tscc") {
+      items = [
+        { id: "c-java", text: "Confirmed $NXF_JAVA_HOME/bin/java -version is 17 (system java -version may still say 8)" },
+        { id: "c-nf", text: "nextflow -version reports 24.10.5" },
+        { id: "c-env", text: "Conda environments for this method exist in my account" },
+        { id: "c-scratch", text: "Project lives under /tscc/lustre/ddn/scratch/$USER/, not home" },
+        { id: "c-names", text: "Reads are named Sample_R1.fastq.gz / Sample_R2.fastq.gz" },
+        { id: "c-ph", text: "PROJECT, YOUR_USERNAME, and YOUR_EMAIL are replaced" },
+        { id: "c-logs", text: "logs/ will exist before sbatch (the script creates it)" },
+        { id: "c-90", text: "I have a plan to copy results/ off scratch within 90 days" }
+      ];
+    } else {
+      items = [
+        { id: "c-java", text: "Java 17 via NXF_JAVA_HOME and Nextflow 24.10+" },
+        { id: "c-env", text: "Conda environment names match conf/conda.config" },
+        { id: "c-abs", text: "Pipeline, filter script, FASTQ, outdir, and databases_dir are absolute paths" },
+        { id: "c-db", text: "--databases_dir points at a real local database root" },
+        { id: "c-cfg", text: "Using local.config or my own SLURM config — not TSCC condo/csd775 unless that is my cluster" },
+        { id: "c-names", text: "Reads are named Sample_R1.fastq.gz / Sample_R2.fastq.gz" },
+        { id: "c-cpu", text: "CPUS_PER_TASK and TOTAL_CPUS match this machine or partition" }
+      ];
+    }
+    var ul = $("preflight");
+    ul.innerHTML = "";
+    items.forEach(function (it) {
+      var li = document.createElement("li");
+      var id = it.id;
+      var checked = state.checks[id] ? " checked" : "";
+      li.innerHTML = "<input type=\"checkbox\" id=\"" + id + "\"" + checked + "> <label for=\"" + id + "\">" + it.text + "</label>";
+      li.querySelector("input").addEventListener("change", function (e) {
+        state.checks[id] = e.target.checked;
+        save();
+      });
+      ul.appendChild(li);
+    });
+  }
+
+  function renderValidation(d, issues) {
+    var box = $("validation");
+    var errors = issues.filter(function (i) { return i.level === "error"; }).length;
+    var warns = issues.filter(function (i) { return i.level === "warn"; }).length;
+    box.className = "callout" + (errors ? " error" : warns ? " warn" : " ok");
+    var ul = "<ul class=\"status-list\">" + issues.map(function (i) {
+      var word = i.level === "error" ? "Error" : i.level === "warn" ? "Warning" : "Ready";
+      return "<li><span class=\"tag " + i.level + "\">" + word + "</span> " + escapeHtml(i.msg) + "</li>";
+    }).join("") + "</ul>";
+    box.innerHTML = ul;
+    var block = errors > 0;
+    document.querySelectorAll("[data-copy='sbatch'], [data-copy='nf']").forEach(function (btn) {
+      btn.disabled = block;
+      btn.title = block ? "Fix the errors above before copying" : "";
+    });
+  }
+
+  function renderCommand() {
+    var d = collect();
+    var issues = validate(d);
+    var sbatch = sbatchScript(d);
+    var nf = nextflowCommand(d);
+    $("out-sbatch").innerHTML = highlight(sbatch);
+    $("out-nf").innerHTML = highlight(nf);
+    $("out-sbatch").setAttribute("data-plain", sbatch);
+    $("out-nf").setAttribute("data-plain", nf);
+    renderValidation(d, issues);
+
+    var m = method();
+    $("code-launch-tscc").textContent =
+      "cd /tscc/lustre/ddn/scratch/" + d.user + "/" + d.project + "\n" +
+      "mkdir -p logs\n" +
+      "# paste the generated script as " + m.script + ", then:\n" +
+      "sbatch " + m.script;
+    $("code-watch-tscc").textContent =
+      "squeue -u $USER\n" +
+      "tail -f logs/" + d.project + "_" + m.log + "_*.out";
+    $("code-launch-other").textContent = nf;
+
+    var sbatchOn = state.env === "tscc";
+    $("tab-sbatch").hidden = !sbatchOn;
+    if (!sbatchOn && state.cmdTab === "sbatch") state.cmdTab = "nf";
+    showCmdTab(state.cmdTab);
+    return { d: d, issues: issues, sbatch: sbatch, nf: nf };
+  }
+
+  function showCmdTab(which) {
+    state.cmdTab = which;
+    var sbatchOn = state.env === "tscc";
+    if (!sbatchOn) which = "nf";
+    $("tab-sbatch").setAttribute("aria-selected", which === "sbatch" ? "true" : "false");
+    $("tab-nf").setAttribute("aria-selected", which === "nf" ? "true" : "false");
+    $("panel-sbatch").hidden = which !== "sbatch";
+    $("panel-nf").hidden = which !== "nf";
+  }
+
+  function renderMethodDetail() {
+    var m = method();
+    var needed = envsForMethod();
+    $("method-detail").innerHTML = "<p><strong>Selected:</strong> <code>" + m.script + "</code> (" + state.method + "). Environments: <code>" +
+      needed.names.join("</code>, <code>") + "</code>. Driver time on TSCC defaults to " + m.time +
+      (state.method === "humann" ? ". Filtered FASTQs are discarded after success to save disk." : ".") + "</p>";
+  }
+
+  function renderResults() {
+    var filtered = filterName().replace(/\.sh$/, "") + "-filtered-fastq/";
+    var lines = [
+      "results/",
+      "├── sample_list.tsv                 # samples the pipeline actually saw",
+      "├── processing_summary.csv          # start here: reads in vs reads out"
+    ];
+    if (state.method === "host_depletion") {
+      lines.push("├── host-depleted-fastq/            # SRA-ready pairs, not quality trimmed");
+    } else if (state.method === "qc_host_filter") {
+      lines.push("├── " + filtered + "    # trimmed, host-free pairs (always kept)");
+      lines.push("├── logs/                           # fastp reports and host flagstats");
+    } else {
+      lines.push("├── " + filtered + "    # kept if keep_filtered_fastq is true");
+    }
+    if (state.method === "woltka" || state.method === "woltka_functional") lines.push("├── woltka/");
+    if (state.method === "metaphlan" || state.method === "humann" || state.method === "strainphlan") lines.push("├── metaphlan/");
+    if (state.method === "humann") lines.push("├── humann/");
+    if (state.method === "strainphlan") lines.push("├── strainphlan/                   # start with strainphlan_summary.tsv");
+    lines.push("├── reports/");
+    lines.push("└── pipeline_info/                 # report.html, timeline, DAG");
+    $("results-tree").textContent = lines.join("\n");
+
+    var extra = "";
+    if (state.method === "woltka") {
+      extra = "<h2>Woltka main table</h2><p><code>woltka/taxonomy/combined-coverage-&lt;N&gt;.biom</code> is the merged feature table at each coverage threshold. Start with <code>combined-coverage-0.biom</code>, then compare a stricter table. BIOM loads in QIIME 2, phyloseq, and biom-format.</p>";
+    } else if (state.method === "woltka_functional") {
+      extra = "<h2>Woltka + function</h2><p>You get the taxonomy BIOMs plus <code>woltka/functional_merged/merged_*.biom</code> (pathway and EC tables are the usual starting point). Stratified feature names include the taxon that contributed the function.</p>";
+    } else if (state.method === "metaphlan") {
+      extra = "<h2>MetaPhlAn main table</h2><p><code>metaphlan/combined-merged_profiles.txt</code> holds relative abundances that sum to 100% per sample. Alignments appear only if you set <code>keep_alignments</code>.</p>";
+    } else if (state.method === "humann") {
+      extra = "<h2>HUMAnN merged tables</h2><p><code>humann/merged/merged_genefamilies.tsv</code> and <code>merged_pathabundance.tsv</code> are the analysis inputs. HUMAnN 4 also writes <code>merged_reactions.tsv</code>; HUMAnN 3.9 writes <code>merged_pathcoverage.tsv</code> instead — that is expected. MetaPhlAn profiles are copied under <code>metaphlan/</code> when merge is on.</p>";
+    } else if (state.method === "strainphlan") {
+      extra = "<h2>StrainPhlAn results</h2><p><code>strainphlan/strainphlan_summary.tsv</code> has one row per candidate SGB: whether a tree was built, how many samples and reference genomes it holds, or why not. Each tree is in <code>strainphlan/clades/&lt;SGB&gt;/</code> with <code>&lt;SGB&gt;.ngd.tsv</code>, pairwise distances normalised by tree length. <code>sample_clade_matrix.tsv</code> shows which samples are in which trees. With the published setup each tree also has <code>&lt;SGB&gt;.mutation</code>, pairwise SNV rates. MetaPhlAn 4.2.6 profiles and each sample's SAM file are in <code>metaphlan/metaphlan/</code>.</p>";
+    } else if (state.method === "qc_host_filter") {
+      extra = "<h2>Filtered FASTQ</h2><p><code>" + filtered + "&lt;sample&gt;_R1.trimmed.fastq.gz</code> and the R2 mate are quality trimmed with host reads removed, ready for assembly or another profiler. Per-sample fastp reports are in <code>logs/</code>. No profiling is performed.</p>";
+    } else {
+      extra = "<h2>Host-depleted FASTQ</h2><p><code>host-depleted-fastq/&lt;sample&gt;_R1.hostdepleted.fastq.gz</code> and the R2 mate are ready for SRA. Confirm retention percentages before upload. No profiling is performed.</p>";
+    }
+    $("results-method").innerHTML = extra;
+  }
+
+  function renderTrouble(q) {
+    q = (q || "").toLowerCase();
+    var host = $("trouble-list");
+    host.innerHTML = "";
+    TROUBLE.forEach(function (t) {
+      var hay = (t.title + " " + t.tags + " " + t.body).toLowerCase();
+      if (q && hay.indexOf(q) === -1) return;
+      var art = document.createElement("article");
+      art.className = "trouble-card";
+      art.innerHTML = "<h3>" + escapeHtml(t.title) + "</h3><p>" + escapeHtml(t.body) + "</p>";
+      host.appendChild(art);
+    });
+    if (!host.children.length) {
+      host.innerHTML = "<p>No cards matched. Try “Java”, “BIOM”, “HUMAnN”, or “samples”.</p>";
+    }
+  }
+
+  function save() {
+    try {
+      sessionStorage.setItem("nf-metagenomics-tutorial", JSON.stringify({
+        step: state.step, env: state.env, method: state.method, checks: state.checks
+      }));
+    } catch (e) {}
+  }
+
+  function load() {
+    try {
+      var raw = sessionStorage.getItem("nf-metagenomics-tutorial");
+      if (!raw) return;
+      var parsed = JSON.parse(raw);
+      if (parsed.env) state.env = parsed.env;
+      if (parsed.method && METHODS[parsed.method]) state.method = parsed.method;
+      if (parsed.step) state.step = parsed.step;
+      if (parsed.checks) state.checks = parsed.checks;
+    } catch (e) {}
+  }
+
+  function copyText(text, btn) {
+    function done(ok) {
+      var prev = btn.textContent;
+      btn.textContent = ok ? "Copied" : "Copy failed";
+      setTimeout(function () { btn.textContent = prev; }, 1600);
+    }
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text).then(function () { done(true); }).catch(function () { fallback(); });
+    } else fallback();
+    function fallback() {
+      var ta = document.createElement("textarea");
+      ta.value = text;
+      document.body.appendChild(ta);
+      ta.select();
+      try { done(document.execCommand("copy")); } catch (e) { done(false); }
+      document.body.removeChild(ta);
+    }
+  }
+
+  function refresh() {
+    applyVisibility();
+    renderMethodDetail();
+    renderSetup();
+    renderProjectCmds();
+    renderPreflight();
+    renderCommand();
+    renderResults();
+    $("wrap-custom-cfg").hidden = state.env !== "other" || $("f-cfg").value !== "custom";
+  }
+
+  function bind() {
+    document.querySelectorAll("input[name='env']").forEach(function (el) {
+      el.checked = el.value === state.env;
+      el.addEventListener("change", function () {
+        state.env = el.value;
+        showCmdTab(state.env === "tscc" ? "sbatch" : "nf");
+        syncDbPaths({ forceAll: true });
+        refresh();
+        save();
+      });
+    });
+    $("mobile-step").addEventListener("change", function () { setStep(this.value); });
+    $("btn-prev").addEventListener("click", function () {
+      var i = STEPS.findIndex(function (s) { return s.id === state.step; });
+      if (i > 0) setStep(STEPS[i - 1].id);
+    });
+    $("btn-next").addEventListener("click", function () {
+      var i = STEPS.findIndex(function (s) { return s.id === state.step; });
+      if (i < STEPS.length - 1) setStep(STEPS[i + 1].id);
+    });
+    $("tab-sbatch").addEventListener("click", function () { showCmdTab("sbatch"); });
+    $("tab-nf").addEventListener("click", function () { showCmdTab("nf"); });
+    $("f-cfg").addEventListener("change", refresh);
+    $("f-db").addEventListener("input", function () { syncDbPaths(); });
+    $("f-hum-ver").addEventListener("change", function () {
+      syncIndexSelects();
+      syncDbPaths({ forceHum: true });
+      refresh();
+    });
+    $("f-mpa-ver").addEventListener("change", function () {
+      $("f-mpa-index").value = "";
+      syncIndexSelects();
+      syncDbPaths({ forceMpa: true });
+      refresh();
+    });
+    ["f-mpa-db", "f-sp-db", "f-hum-nuc", "f-hum-prot", "f-hum-util", "f-coords", "f-funcdb"].forEach(function (id) {
+      $(id).addEventListener("input", function () { $(id).dataset.auto = "0"; });
+    });
+    $("builder").addEventListener("input", refresh);
+    $("builder").addEventListener("change", refresh);
+    $("builder").addEventListener("submit", function (e) { e.preventDefault(); });
+    $("trouble-q").addEventListener("input", function () { renderTrouble(this.value); });
+    document.querySelectorAll(".copy-btn").forEach(function (btn) {
+      btn.addEventListener("click", function () {
+        var key = btn.getAttribute("data-copy");
+        var map = {
+          sbatch: $("out-sbatch").getAttribute("data-plain"),
+          nf: $("out-nf").getAttribute("data-plain"),
+          envs: $("code-envs").textContent,
+          mkdir: $("code-mkdir").textContent,
+          "launch-tscc": $("code-launch-tscc").textContent,
+          "watch-tscc": $("code-watch-tscc").textContent,
+          "launch-other": $("code-launch-other").textContent,
+          "conda-install": $("code-conda-install").textContent,
+          "java-install": $("code-java-install").textContent,
+          "nf-install": $("code-nf-install").textContent,
+          symlink: "cd FASTQ\nfor f in *_R1_001.fastq.gz; do ln -s \"$f\" \"${f%_R1_001.fastq.gz}_R1.fastq.gz\"; done\nfor f in *_R2_001.fastq.gz; do ln -s \"$f\" \"${f%_R2_001.fastq.gz}_R2.fastq.gz\"; done",
+          clean: "nextflow clean -f",
+          make: "make demo\nmake test\nmake test MODE=humann\nmake clean"
+        };
+        copyText(map[key] || "", btn);
+      });
+    });
+  }
+
+  function defaults() {
+    $("f-project").value = "PROJECT";
+    $("f-user").value = "YOUR_USERNAME";
+    $("f-email").value = "YOUR_EMAIL@ucsd.edu";
+    $("f-root").value = "/path/to/nf-metagenomics";
+    $("f-db").value = "/path/to/databases";
+    $("f-fastq").value = "/path/to/project/FASTQ";
+    $("f-outdir").value = "/path/to/project/results";
+    $("f-custom-cfg").value = "/path/to/your/cluster.config";
+  }
+
+  load();
+  defaults();
+  syncDbPaths({ forceAll: true });
+  renderNav();
+  renderMethods();
+  bind();
+  document.querySelectorAll("input[name='env']").forEach(function (el) { el.checked = el.value === state.env; });
+  onMethodChange();
+  refresh();
+  renderTrouble("");
+  setStep(state.step);
+
+  window.NFTutorial = {
+    validate: validate,
+    collect: collect,
+    nextflowCommand: nextflowCommand,
+    sbatchScript: sbatchScript,
+    METHODS: METHODS,
+    setMethod: function (m) { state.method = m; onMethodChange(); refresh(); },
+    setEnv: function (e) { state.env = e; refresh(); }
+  };
+})();
+  </script>
+</body>
+</html>
